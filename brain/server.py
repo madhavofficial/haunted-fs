@@ -1256,6 +1256,25 @@ async def handle_shell(request: web.Request) -> web.Response:
             return web.json_response({"cwd": brain.shell_cwd, "output": f"haunted-sh: blocked unsafe path '{target}'"}, status=400)
         up_file.parent.mkdir(parents=True, exist_ok=True)
 
+        if target.startswith("/triage/"):
+            parent = normalize_path(os.path.dirname(target))
+            lock = brain._triage_locks.setdefault(parent, asyncio.Lock())
+            async with lock:
+                if not up_file.exists():
+                    phys = brain.read_physical_file(rel)
+                    base_text = phys[1] if (phys and op == ">>") else ""
+                    new_text = base_text + text
+                    up_file.write_text(new_text)
+                    await brain.emit_syscall("COW", target, "UPPER", "Copy-on-Write -> MOOO! Check /review/", "COW")
+                else:
+                    prev = up_file.read_text(errors="replace") if op == ">>" else ""
+                    new_text = prev + text
+                    up_file.write_text(new_text)
+                    await brain.emit_syscall("WRITE", target, "UPPER", f"wrote {len(text)}B", "CACHE_HIT")
+                derived = await brain.summon_triage(target, new_text)
+            await brain.emit_tree()
+            return web.json_response({"cwd": brain.shell_cwd, "output": f"[CoW + SUMMON] Created in {parent}: {', '.join(derived)}"})
+
         if not up_file.exists():
             phys = brain.read_physical_file(rel)
             base_text = phys[1] if (phys and op == ">>") else ""
@@ -1266,13 +1285,6 @@ async def handle_shell(request: web.Request) -> web.Response:
             up_file.write_text(prev + text)
             await brain.emit_syscall("WRITE", target, "UPPER", f"wrote {len(text)}B", "CACHE_HIT")
 
-        if target.startswith("/triage/"):
-            parent = normalize_path(os.path.dirname(target))
-            lock = brain._triage_locks.setdefault(parent, asyncio.Lock())
-            async with lock:
-                derived = await brain.summon_triage(target, up_file.read_text(errors="replace"))
-            await brain.emit_tree()
-            return web.json_response({"cwd": brain.shell_cwd, "output": f"[CoW + SUMMON] Created in {parent}: {', '.join(derived)}"})
         await brain.emit_tree()
         return web.json_response({"cwd": brain.shell_cwd, "output": f"[COW] Promoted {target} to upper/. Try: cat /review/{os.path.basename(target)}"})
 

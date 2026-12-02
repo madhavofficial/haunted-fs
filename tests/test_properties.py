@@ -289,6 +289,26 @@ def test_concurrent_incident_triage_isolation():
             assert "maxmemory-policy" in d2["patch"]
             assert "maxmemory-policy" not in d1["patch"]
             assert "db_acquire_timeout_ms" not in d2["patch"]
+
+            # Also verify overlapping /api/shell echo writes into /triage/ serialize cleanly under the lock
+            orig_upper = server.UPPER_DIR
+            with tempfile.TemporaryDirectory() as tmp_up:
+                server.UPPER_DIR = Path(tmp_up)
+                try:
+                    class _FakeReq:
+                        def __init__(self, payload: dict):
+                            self._p = payload
+                        async def json(self):
+                            return self._p
+
+                    s1 = server.handle_shell(_FakeReq({"cmd": "echo FATAL pool timeout > /triage/a.log"}))
+                    s2 = server.handle_shell(_FakeReq({"cmd": "echo FATAL OOMKilled exit 137 > /triage/a.log"}))
+                    await asyncio.gather(s1, s2)
+                    # Final summoned evidence in /triage must match final disk contents of /triage/a.log
+                    disk_text = (Path(tmp_up) / "triage" / "a.log").read_text()
+                    assert b.triage_sources["/triage"] == disk_text
+                finally:
+                    server.UPPER_DIR = orig_upper
         finally:
             server.brain = orig_brain
 
