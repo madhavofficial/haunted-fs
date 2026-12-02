@@ -43,6 +43,7 @@ UPPER_DIR = Path(os.environ.get("HAUNTED_UPPER_DIR", str(ROOT_DIR / "demo_env" /
 
 LM_STUDIO_URL = os.environ.get("LM_STUDIO_URL", "http://localhost:1234/v1").rstrip("/")
 LM_STUDIO_MODEL = os.environ.get("LM_STUDIO_MODEL", "")
+LLM_TIMEOUT_SEC = float(os.environ.get("HAUNTED_LLM_TIMEOUT", "12.0"))
 BRAIN_HOST = os.environ.get("HAUNTED_BRAIN_HOST", "127.0.0.1")
 BRAIN_PORT = int(os.environ.get("HAUNTED_BRAIN_PORT", "1337"))
 
@@ -398,7 +399,7 @@ class SpectralBrain:
 
         if self.lm_online:
             try:
-                timeout = ClientTimeout(total=30.0)
+                timeout = ClientTimeout(total=LLM_TIMEOUT_SEC)
                 payload = {
                     "model": self.detected_model,
                     "messages": [
@@ -1234,7 +1235,13 @@ async def handle_shell(request: web.Request) -> web.Response:
             if phys:
                 await brain.emit_syscall("READ", target, phys[0], f"{len(phys[1])}B real", "CACHE_HIT")
                 return web.json_response({"cwd": brain.shell_cwd, "output": phys[1]})
-        content = await brain.materialize_file(target)
+        if target.startswith("/triage/"):
+            parent = normalize_path(os.path.dirname(target))
+            lock = brain._triage_locks.setdefault(parent, asyncio.Lock())
+            async with lock:
+                content = await brain.materialize_file(target)
+        else:
+            content = await brain.materialize_file(target)
         return web.json_response({"cwd": brain.shell_cwd, "output": content.decode("utf-8", "replace")})
 
     if cmd == "echo" and (">>" in parts or ">" in parts):
@@ -1260,15 +1267,20 @@ async def handle_shell(request: web.Request) -> web.Response:
             await brain.emit_syscall("WRITE", target, "UPPER", f"wrote {len(text)}B", "CACHE_HIT")
 
         if target.startswith("/triage/"):
-            derived = await brain.summon_triage(target, up_file.read_text(errors="replace"))
+            parent = normalize_path(os.path.dirname(target))
+            lock = brain._triage_locks.setdefault(parent, asyncio.Lock())
+            async with lock:
+                derived = await brain.summon_triage(target, up_file.read_text(errors="replace"))
             await brain.emit_tree()
-            return web.json_response({"cwd": brain.shell_cwd, "output": f"[CoW + SUMMON] Created in /triage/: {', '.join(derived)}"})
+            return web.json_response({"cwd": brain.shell_cwd, "output": f"[CoW + SUMMON] Created in {parent}: {', '.join(derived)}"})
         await brain.emit_tree()
         return web.json_response({"cwd": brain.shell_cwd, "output": f"[COW] Promoted {target} to upper/. Try: cat /review/{os.path.basename(target)}"})
 
     if cmd == "summon":
         log_text = " ".join(args) or "FATAL OutOfMemoryError: Java heap space at PaymentWorker.java:214"
-        derived = await brain.summon_triage("/triage/prod-crash.log", log_text)
+        lock = brain._triage_locks.setdefault("/triage", asyncio.Lock())
+        async with lock:
+            derived = await brain.summon_triage("/triage/prod-crash.log", log_text)
         return web.json_response({"cwd": brain.shell_cwd, "output": f"Summoned into /triage/: {', '.join(derived)}\nTry: cat /triage/root-cause.md"})
 
     if cmd == "chmod":

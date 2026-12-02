@@ -75,7 +75,7 @@ Running `python3 scripts/benchmark_triage.py` against the 3 known-cause fixtures
 - `.wh.<name>` whiteout masking hides `<name>` from `list_physical_files()` and surfaces `<name>.epitaph.md` in `/graveyard/`.
 
 ## Local LLM, Offline Fallback & Procedural Audio
-- **OpenAI-Compatible Local LLM Integration:** Connects to `LM_STUDIO_URL` (default `http://localhost:1234/v1` locally, `http://host.docker.internal:1234/v1` in Docker; prefers smaller fast models when multiple are loaded) with a 1.5s probe timeout, 30s offline cooldown, and 30s generation timeout (safely bounded under the C bridge's 45s read timeout).
+- **OpenAI-Compatible Local LLM Integration:** Connects to `LM_STUDIO_URL` (default `http://localhost:1234/v1` locally, `http://host.docker.internal:1234/v1` in Docker; prefers smaller fast models when multiple are loaded) with a 1.5s probe timeout, 30s offline cooldown, and configurable `HAUNTED_LLM_TIMEOUT` (default `12s`, safely bounded under the C bridge's 45s read timeout).
 - **Two-Tier Offline Fallback:**
   - If the local LLM is offline, `brain/server.py` serves deterministic evidence-parsing fallbacks (<2 ms).
   - If `haunted-brain` is stopped after warming the cached IPv4 address, `src/spectral.c` bounds `connect()` to **400 ms** (`FAST_CONNECT_TIMEOUT_MS = 400`, measured **0.409 s** in-container) and enters a mutex-protected 15s cooldown serving `/haunted-offline.txt` and fallback notices. *(Note: the 400 ms bound covers `connect()` on the cached address; cold `getaddrinfo()` DNS resolution on initial startup is synchronous.)*
