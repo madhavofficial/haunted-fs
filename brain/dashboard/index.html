@@ -3,62 +3,57 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Haunted FS — Frankenstein Stitch Monitor</title>
+  <title>Haunted FS — Stitch Monitor</title>
   <style>
     :root {
-      --bg: #07080d;
-      --panel: #0e111a;
-      --panel-2: #131826;
-      --border: #20283d;
-      --text: #e6edf7;
-      --muted: #7f8ca8;
+      --bg: #080a10;
+      --surface: #0f131d;
+      --surface-2: #151b29;
+      --border: #222b40;
+      --text: #e8eef9;
+      --muted: #8492b0;
       --posix: #39ff14;
       --llm: #b86bff;
-      --danger: #ff3b5c;
+      --danger: #ff4567;
       --warn: #ffb020;
       --cyan: #22d3ee;
     }
     * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
     body {
-      margin: 0;
-      background: radial-gradient(circle at 18% 0%, #16102b 0%, var(--bg) 48%);
+      background: radial-gradient(circle at 15% 0%, #17122c 0%, var(--bg) 52%);
       color: var(--text);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      min-height: 100vh;
       display: flex;
       flex-direction: column;
+      overflow: hidden;
     }
+
+    /* Compact Header */
     header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 14px 20px;
-      background: rgba(14, 17, 26, 0.92);
+      gap: 10px;
+      padding: 12px 18px;
+      background: rgba(15, 19, 29, 0.94);
       border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      backdrop-filter: blur(8px);
+      flex-shrink: 0;
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     .brand h1 {
       margin: 0;
-      font-size: 18px;
+      font-size: 15px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       background: linear-gradient(90deg, var(--posix), var(--llm));
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-    }
-    .subtitle {
-      font-size: 11px;
-      color: var(--muted);
     }
     .hud {
       display: flex;
@@ -66,195 +61,168 @@
       align-items: center;
       gap: 8px;
     }
-    .toast {
-      position: fixed;
-      bottom: 18px;
-      right: 18px;
-      z-index: 99;
-      background: rgba(255, 59, 92, 0.95);
-      color: #fff;
-      padding: 10px 14px;
-      border-radius: 8px;
-      font-size: 12px;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
-      display: none;
-      max-width: 380px;
-    }
     .pill {
-      padding: 5px 10px;
+      padding: 4px 10px;
       border-radius: 999px;
       font-size: 11px;
       border: 1px solid var(--border);
-      background: var(--panel-2);
+      background: var(--surface-2);
+      color: var(--text);
       display: inline-flex;
       align-items: center;
       gap: 6px;
     }
     .dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: var(--danger);
     }
     .dot.online { background: var(--posix); box-shadow: 0 0 8px var(--posix); }
     button.pill-btn {
       cursor: pointer;
-      color: var(--text);
       font-family: inherit;
-      transition: 0.15s;
+      transition: border-color 0.15s;
     }
     button.pill-btn:hover { border-color: var(--llm); }
 
-    .stats-bar {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(110px, 1fr));
-      gap: 10px;
-      padding: 12px 20px 0;
-    }
-    .stat-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-    }
-    .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; }
-    .stat-val { font-size: 20px; font-weight: 700; margin-top: 2px; }
-
-    .main-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      padding: 14px 20px;
-    }
-    .workbench {
-      margin: 14px 20px 0;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-    }
-    .wb-bar {
+    /* Tab Bar + Inline Counters */
+    .nav-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 10px 14px;
-      background: var(--panel-2);
-      border-bottom: 1px solid var(--border);
-      border-top: 2px solid var(--cyan);
-    }
-    .wb-cols {
-      display: grid;
-      grid-template-columns: 1fr 1.15fr 1fr;
       gap: 12px;
-      padding: 12px 14px;
+      padding: 10px 18px;
+      background: rgba(12, 15, 24, 0.85);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
     }
-    @media (max-width: 1100px) {
-      .wb-cols { grid-template-columns: 1fr; }
-    }
-    .wb-col {
-      background: rgba(0, 0, 0, 0.28);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
+    .tabs {
       display: flex;
-      flex-direction: column;
       gap: 6px;
     }
-    .wb-col.evidence { border-top: 2px solid var(--posix); }
-    .wb-col.analysis { border-top: 2px solid var(--llm); }
-    .wb-col.patch { border-top: 2px solid var(--warn); }
-    .wb-tag {
-      font-size: 10px;
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--surface-2); }
+    .tab-btn.active {
+      color: var(--text);
+      background: var(--surface-2);
+      border-color: var(--llm);
+      box-shadow: 0 0 12px rgba(184, 107, 255, 0.18);
+    }
+    .counters {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .wb-pre {
-      margin: 0;
-      white-space: pre-wrap;
-      word-break: break-word;
-      font-size: 11px;
-      line-height: 1.4;
-      color: #dbe3f5;
-      max-height: 190px;
-      overflow-y: auto;
-    }
-    .review-badge {
-      background: rgba(255, 176, 32, 0.2);
-      color: var(--warn);
-      border: 1px solid rgba(255, 176, 32, 0.45);
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 9px;
-    }
-    .bottom-grid {
-      display: grid;
-      grid-template-columns: 1.25fr 0.9fr 0.85fr;
       gap: 14px;
-      padding: 0 20px 20px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .counters strong { color: var(--text); margin-left: 4px; }
+
+    /* Main Workspace Area */
+    main {
       flex: 1;
+      min-height: 0;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
-    @media (max-width: 1100px) {
-      .main-grid, .bottom-grid { grid-template-columns: 1fr; }
-      .stats-bar { grid-template-columns: repeat(3, 1fr); }
+    .view {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      gap: 14px;
     }
+    .view.active { display: flex; }
+
+    .split-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      flex: 1;
+      min-height: 0;
+    }
+    .split-3 {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 1fr;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+    }
+    @media (max-width: 960px) {
+      .split-2, .split-3 { grid-template-columns: 1fr; }
+    }
+
     .panel {
-      background: var(--panel);
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
       display: flex;
       flex-direction: column;
+      min-height: 0;
       overflow: hidden;
-      min-height: 290px;
     }
     .panel-head {
       padding: 10px 14px;
-      background: var(--panel-2);
+      background: var(--surface-2);
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
+      flex-shrink: 0;
     }
-    .posix-head { color: var(--posix); border-top: 2px solid var(--posix); }
-    .llm-head { color: var(--llm); border-top: 2px solid var(--llm); }
-    .shell-head { color: var(--cyan); border-top: 2px solid var(--cyan); }
-    .sound-head { color: var(--warn); border-top: 2px solid var(--warn); }
-    .tree-head { color: #a7f3d0; border-top: 2px solid #a7f3d0; }
+    .accent-posix { color: var(--posix); border-top: 2px solid var(--posix); }
+    .accent-llm { color: var(--llm); border-top: 2px solid var(--llm); }
+    .accent-warn { color: var(--warn); border-top: 2px solid var(--warn); }
+    .accent-cyan { color: var(--cyan); border-top: 2px solid var(--cyan); }
 
-    .feed {
-      padding: 10px 12px;
+    .scroll-body {
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
-      max-height: 330px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
       font-size: 12px;
     }
+
+    /* Syscall Rows */
     .sys-row {
       display: grid;
-      grid-template-columns: 74px 92px 68px 1fr auto;
+      grid-template-columns: 72px 86px 68px 1fr auto;
       gap: 8px;
       align-items: center;
-      padding: 6px 8px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.02);
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.025);
       border-left: 3px solid var(--posix);
       animation: fadeIn 0.2s ease;
     }
     .sys-row.COW, .sys-row.CHMOD_777, .sys-row.RESURRECT {
       border-left-color: var(--danger);
-      background: rgba(255, 59, 92, 0.08);
+      background: rgba(255, 69, 103, 0.1);
     }
-    .sys-row.SUMMON { border-left-color: var(--warn); background: rgba(255, 176, 32, 0.08); }
+    .sys-row.SUMMON {
+      border-left-color: var(--warn);
+      background: rgba(255, 176, 32, 0.09);
+    }
     .badge {
       font-size: 10px;
       padding: 2px 6px;
@@ -265,75 +233,138 @@
       color: var(--posix);
     }
     .badge.SPECTRAL { background: rgba(184, 107, 255, 0.18); color: var(--llm); }
-    .badge.CURSED, .badge.COW { background: rgba(255, 59, 92, 0.2); color: var(--danger); }
+    .badge.CURSED, .badge.COW { background: rgba(255, 69, 103, 0.2); color: var(--danger); }
     .badge.UPPER { background: rgba(34, 211, 238, 0.18); color: var(--cyan); }
-    .badge.CACHE { background: rgba(127, 140, 168, 0.2); color: var(--muted); }
+    .badge.CACHE { background: rgba(132, 146, 176, 0.2); color: var(--muted); }
 
+    /* LLM Cards */
     .llm-card {
       background: rgba(184, 107, 255, 0.06);
-      border: 1px solid rgba(184, 107, 255, 0.25);
+      border: 1px solid rgba(184, 107, 255, 0.22);
       border-radius: 8px;
-      padding: 9px 10px;
-      animation: fadeIn 0.25s ease;
+      padding: 10px 12px;
+      animation: fadeIn 0.2s ease;
     }
     .llm-meta {
       display: flex;
       justify-content: space-between;
       font-size: 11px;
       color: var(--llm);
-      margin-bottom: 5px;
+      margin-bottom: 6px;
     }
-    .llm-out {
+    .code-pre {
       margin: 0;
       white-space: pre-wrap;
       word-break: break-word;
-      font-size: 11px;
+      font-size: 11.5px;
+      line-height: 1.5;
       color: #dbe3f5;
-      background: rgba(0, 0, 0, 0.35);
-      padding: 7px;
+      background: rgba(0, 0, 0, 0.32);
+      padding: 10px;
       border-radius: 6px;
-      max-height: 120px;
-      overflow-y: auto;
     }
 
-    /* Terminal */
-    .quick-cmds {
+    /* Compact Soundboard Ribbon */
+    .sound-ribbon {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      padding: 8px 12px;
-      border-bottom: 1px solid var(--border);
-      background: rgba(0,0,0,0.2);
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      flex-shrink: 0;
     }
-    .quick-btn {
-      background: var(--panel-2);
+    .ribbon-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--warn);
+      text-transform: uppercase;
+      margin-right: 4px;
+    }
+    .pad {
+      background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--text);
       font-family: inherit;
       font-size: 11px;
-      padding: 4px 8px;
-      border-radius: 6px;
+      padding: 5px 10px;
+      border-radius: 7px;
       cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
     }
-    .quick-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .pad:hover { border-color: var(--warn); }
+    .pad.active {
+      border-color: var(--danger);
+      box-shadow: 0 0 14px rgba(255, 69, 103, 0.55);
+      transform: scale(0.96);
+      background: rgba(255, 69, 103, 0.18);
+    }
+
+    /* Workbench Fixture Bar */
+    .fixture-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .btn-action {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11.5px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-action:hover { border-color: var(--cyan); color: var(--cyan); }
+    .review-badge {
+      background: rgba(255, 176, 32, 0.18);
+      color: var(--warn);
+      border: 1px solid rgba(255, 176, 32, 0.45);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 9.5px;
+    }
+
+    /* Terminal & Tree */
+    .quick-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.2);
+      flex-shrink: 0;
+    }
     .term-out {
       flex: 1;
-      padding: 10px 12px;
+      min-height: 0;
       overflow-y: auto;
-      max-height: 250px;
+      padding: 12px 14px;
       font-size: 12px;
       white-space: pre-wrap;
-      line-height: 1.45;
+      line-height: 1.5;
     }
-    .term-input-row {
+    .term-form {
       display: flex;
       align-items: center;
       gap: 8px;
-      padding: 8px 12px;
+      padding: 10px 14px;
       border-top: 1px solid var(--border);
-      background: #0a0c13;
+      background: #0a0d14;
+      flex-shrink: 0;
     }
-    .prompt-label { color: var(--posix); font-weight: 700; font-size: 12px; }
+    .prompt-cwd { color: var(--posix); font-weight: 700; font-size: 12px; }
     .term-input {
       flex: 1;
       background: transparent;
@@ -343,46 +374,9 @@
       font-family: inherit;
       font-size: 12px;
     }
-
-    /* Soundboard */
-    .sound-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      padding: 12px;
-    }
-    .pad {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 8px;
-      color: var(--text);
-      font-family: inherit;
-      cursor: pointer;
-      text-align: center;
-      transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
-    }
-    .pad:hover { border-color: var(--warn); }
-    .pad.active {
-      border-color: var(--danger);
-      box-shadow: 0 0 18px rgba(255, 59, 92, 0.55);
-      transform: scale(0.97);
-      background: rgba(255, 59, 92, 0.15);
-    }
-    .pad-emoji { font-size: 20px; display: block; margin-bottom: 4px; }
-    .pad-name { font-size: 11px; font-weight: 700; display: block; }
-    .pad-sub { font-size: 9px; color: var(--muted); display: block; margin-top: 2px; }
-
-    /* Tree */
-    .tree-box {
-      padding: 10px 12px;
-      overflow-y: auto;
-      max-height: 310px;
-      font-size: 12px;
-    }
     .tree-dir { color: var(--llm); font-weight: 700; margin-top: 8px; cursor: pointer; }
     .tree-file {
-      padding: 2px 0 2px 14px;
+      padding: 3px 0 3px 14px;
       color: #cbd5e1;
       cursor: pointer;
       display: flex;
@@ -390,8 +384,22 @@
     }
     .tree-file:hover { color: var(--posix); }
 
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 99;
+      background: rgba(255, 69, 103, 0.96);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+      display: none;
+      max-width: 380px;
+    }
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(-4px); }
+      from { opacity: 0; transform: translateY(-3px); }
       to { opacity: 1; transform: translateY(0); }
     }
   </style>
@@ -399,165 +407,167 @@
 <body>
   <header>
     <div class="brand">
-      <span style="font-size:24px">🎃</span>
-      <div>
-        <h1>Haunted FS // Stitch Monitor</h1>
-        <div class="subtitle">POSIX FUSE UnionFS Determinism × Local LLM Probabilistic Dreaming</div>
-      </div>
+      <span style="font-size:20px">🎃</span>
+      <h1>Haunted FS</h1>
     </div>
     <div class="hud">
-      <div class="pill"><span id="brain-dot" class="dot"></span><span id="brain-label">Brain: Probing</span></div>
-      <div class="pill"><span id="fuse-dot" class="dot"></span><span id="fuse-label">FUSE Mount: Waiting</span></div>
-      <div class="pill"><span id="lm-dot" class="dot"></span><span id="lm-label">Local LLM: Probing...</span></div>
-      <div class="pill"><span id="ws-dot" class="dot"></span><span id="ws-label">WS: Connecting</span></div>
-      <button id="web-audio-btn" class="pill pill-btn">🔊 Browser Audio: ON</button>
-      <button id="host-mute-btn" class="pill pill-btn">🎙️ Host afplay: ON</button>
+      <div class="pill"><span id="brain-dot" class="dot"></span><span id="brain-label">Brain</span></div>
+      <div class="pill"><span id="fuse-dot" class="dot"></span><span id="fuse-label">FUSE</span></div>
+      <div class="pill"><span id="lm-dot" class="dot"></span><span id="lm-label">Local LLM</span></div>
+      <button id="web-audio-btn" class="pill pill-btn">🔊 Audio: ON</button>
+      <button id="host-mute-btn" class="pill pill-btn">🎙️ Host: ON</button>
     </div>
   </header>
+
+  <nav class="nav-bar">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="seam">⚡ Live Seam</button>
+      <button class="tab-btn" data-tab="workbench">🩺 On-Call Workbench</button>
+      <button class="tab-btn" data-tab="shell">💻 Shell &amp; Tree</button>
+    </div>
+    <div class="counters">
+      <span>Syscalls<strong id="st-syscalls">0</strong></span>
+      <span>CoW<strong id="st-cow" style="color:var(--danger)">0</strong></span>
+      <span>Materialized<strong id="st-mat" style="color:var(--cyan)">0</strong></span>
+      <span>Summons<strong id="st-summons" style="color:var(--warn)">0</strong></span>
+    </div>
+  </nav>
+
   <div id="error-toast" class="toast" role="alert"></div>
 
-  <section class="stats-bar">
-    <div class="stat-card"><div class="stat-label">POSIX Syscalls</div><div id="st-syscalls" class="stat-val" style="color:var(--posix)">0</div></div>
-    <div class="stat-card"><div class="stat-label">Angry Bull CoWs</div><div id="st-cow" class="stat-val" style="color:var(--danger)">0</div></div>
-    <div class="stat-card"><div class="stat-label">Ghosts Dreamed</div><div id="st-dreamed" class="stat-val" style="color:var(--llm)">0</div></div>
-    <div class="stat-card"><div class="stat-label">Files Materialized</div><div id="st-mat" class="stat-val" style="color:var(--cyan)">0</div></div>
-    <div class="stat-card"><div class="stat-label">Triage Summons</div><div id="st-summons" class="stat-val" style="color:var(--warn)">0</div></div>
-    <div class="stat-card"><div class="stat-label">Resurrections</div><div id="st-res" class="stat-val" style="color:var(--danger)">0</div></div>
-  </section>
-
-  <section class="workbench">
-    <div class="wb-bar">
-      <div style="font-size:12px;font-weight:700;color:var(--cyan);letter-spacing:0.05em;text-transform:uppercase">
-        🩺 On-Call Incident Workbench — Physical Evidence vs. Generated Analysis vs. Proposed Fix
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-        <button class="quick-btn wb-run" data-fixture="01-db-pool-exhaustion.log">▶ Incident #1: DB Pool</button>
-        <button class="quick-btn wb-run" data-fixture="02-redis-oom-noeviction.log">▶ Incident #2: Redis OOM</button>
-        <button class="quick-btn wb-run" data-fixture="03-null-retry-crash.log">▶ Incident #3: Null Retry</button>
-        <span id="wb-meta" style="font-size:10px;color:var(--muted)">Select a fixture for reproducible triage</span>
-      </div>
-    </div>
-    <div class="wb-cols">
-      <div class="wb-col evidence">
-        <div class="wb-tag" style="color:var(--posix)">
-          <span>📄 Physical Evidence (Deterministic)</span>
-          <span id="wb-src" style="color:var(--muted);font-weight:400">lower/immutable</span>
+  <main>
+    <!-- TAB 1: LIVE FRANKENSTEIN SEAM -->
+    <section id="view-seam" class="view active">
+      <div class="split-2">
+        <div class="panel">
+          <div class="panel-head accent-posix">
+            <span>⚙️ Deterministic POSIX Kernel VFS</span>
+            <span style="opacity:0.7">LOWER / UPPER / SPECTRAL</span>
+          </div>
+          <div id="syscall-feed" class="scroll-body">
+            <div style="color:var(--muted)">Waiting for FUSE syscalls (ls, cat, echo &gt;&gt;, cp, chmod 777, rm)...</div>
+          </div>
         </div>
-        <pre id="wb-evidence" class="wb-pre">Click an Incident fixture above to inspect deterministic physical log bytes.</pre>
-      </div>
-      <div class="wb-col analysis">
-        <div class="wb-tag" style="color:var(--llm)">
-          <span>🧠 Generated Analysis (Fact vs. Hypothesis)</span>
-          <span id="wb-mode" style="color:var(--muted);font-weight:400">provenance-tracked</span>
+
+        <div class="panel">
+          <div class="panel-head accent-llm">
+            <span>🧠 Probabilistic Local LLM Brain</span>
+            <span id="model-badge" style="opacity:0.8">Local LLM</span>
+          </div>
+          <div id="llm-feed" class="scroll-body">
+            <div style="color:var(--muted)">Spectral file generations, JSON shifts, and triage dossiers will stream here.</div>
+          </div>
         </div>
-        <pre id="wb-analysis" class="wb-pre">Root-cause dossier with explicit Fact vs. Hypothesis sections will appear here.</pre>
       </div>
-      <div class="wb-col patch">
-        <div class="wb-tag" style="color:var(--warn)">
-          <span>🩹 Proposed Fix</span>
-          <span class="review-badge">REVIEW BEFORE APPLYING</span>
+
+      <div class="sound-ribbon">
+        <span class="ribbon-label">🔊 Soundboard</span>
+        <button class="pad" data-sound="cow_bull">🐂 CoW Bull</button>
+        <button class="pad" data-sound="cat_hiss">🐈‍⬛ Cat Hiss</button>
+        <button class="pad" data-sound="theremin_dream">🔮 Theremin</button>
+        <button class="pad" data-sound="door_creak">🚪 Creak</button>
+        <button class="pad" data-sound="ghost_wail">👻 Wail</button>
+        <button class="pad" data-sound="cursed_laugh">😈 Cursed</button>
+        <button class="pad" data-sound="chmod_alarm">🚨 chmod 777</button>
+        <button class="pad" data-sound="summon_gong">🌩️ Summon</button>
+        <button class="pad" data-sound="posix_click">⚡ Click</button>
+      </div>
+    </section>
+
+    <!-- TAB 2: ON-CALL INCIDENT WORKBENCH -->
+    <section id="view-workbench" class="view">
+      <div class="fixture-bar">
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button class="btn-action wb-run" data-fixture="01-db-pool-exhaustion.log">▶ Incident #1: DB Pool Exhaustion</button>
+          <button class="btn-action wb-run" data-fixture="02-redis-oom-noeviction.log">▶ Incident #2: Redis OOMKill</button>
+          <button class="btn-action wb-run" data-fixture="03-null-retry-crash.log">▶ Incident #3: Null Retry Crash</button>
         </div>
-        <pre id="wb-patch" class="wb-pre">Recommended patch diff (never auto-applied) will appear here.</pre>
+        <span id="wb-meta" style="font-size:11px;color:var(--muted)">Pick an incident fixture for reproducible triage</span>
       </div>
-    </div>
-  </section>
 
-  <section class="main-grid">
-    <div class="panel">
-      <div class="panel-head posix-head">
-        <span>⚙️ Deterministic POSIX Kernel VFS</span>
-        <span style="font-size:10px;opacity:0.75">LOWER / UPPER / SPECTRAL</span>
-      </div>
-      <div id="syscall-feed" class="feed"></div>
-    </div>
+      <div class="split-3">
+        <div class="panel">
+          <div class="panel-head accent-posix">
+            <span>📄 Physical Evidence</span>
+            <span id="wb-src" style="color:var(--muted);font-weight:400">immutable lower/</span>
+          </div>
+          <div class="scroll-body">
+            <pre id="wb-evidence" class="code-pre">Select an incident fixture above to inspect immutable physical log bytes.</pre>
+          </div>
+        </div>
 
-    <div class="panel">
-      <div class="panel-head llm-head">
-        <span>🧠 Probabilistic Local LLM Brain</span>
-        <span id="model-badge" style="font-size:10px;opacity:0.8">Local LLM</span>
-      </div>
-      <div id="llm-feed" class="feed"></div>
-    </div>
-  </section>
+        <div class="panel">
+          <div class="panel-head accent-llm">
+            <span>🧠 Analysis (Fact vs. Hypothesis)</span>
+            <span id="wb-mode" style="color:var(--muted);font-weight:400">provenance-tracked</span>
+          </div>
+          <div class="scroll-body">
+            <pre id="wb-analysis" class="code-pre">Generated root-cause dossier with explicit Fact vs. Hypothesis sections will appear here.</pre>
+          </div>
+        </div>
 
-  <section class="bottom-grid">
-    <div class="panel">
-      <div class="panel-head shell-head">
-        <span>💻 Haunted Interactive Shell</span>
-        <span style="font-size:10px;opacity:0.75">Synced with FUSE Brain</span>
+        <div class="panel">
+          <div class="panel-head accent-warn">
+            <span>🩹 Proposed Fix</span>
+            <span class="review-badge">REVIEW BEFORE APPLYING</span>
+          </div>
+          <div class="scroll-body">
+            <pre id="wb-patch" class="code-pre">Recommended patch diff (never auto-applied) will appear here.</pre>
+          </div>
+        </div>
       </div>
-      <div class="quick-cmds">
-        <button class="quick-btn" data-cmd="cat /as-json/prod-crash.log">🔄 as-json log</button>
-        <button class="quick-btn" data-cmd="cat /explain/service-config.yaml">🔎 explain config</button>
-        <button class="quick-btn" data-cmd="cat /dream/check-open-ports.py">⚡ dream .py</button>
-        <button class="quick-btn" data-cmd="ls /find/timeout-bugs">🔮 find timeout-bugs</button>
-        <button class="quick-btn" data-cmd='echo "db_acquire_timeout_ms: 5000" >> /service-config.yaml'>🐂 CoW Edit</button>
-        <button class="quick-btn" data-cmd="cat /review/service-config.yaml">🩺 CoW Review</button>
-        <button class="quick-btn" data-cmd="chmod 777 /service-config.yaml">🚨 chmod 777</button>
-        <button class="quick-btn" data-cmd="rm /cursed/do-not-delete.txt">😈 rm /cursed</button>
-      </div>
-      <div id="term-out" class="term-out">Welcome to Haunted FS. Click a demo button above or type `help`.</div>
-      <form id="term-form" class="term-input-row">
-        <span id="prompt-cwd" class="prompt-label">haunted:/$</span>
-        <input id="term-input" class="term-input" placeholder="ls /ghosts/postmortems or cat /ghosts/why-did-prod-break.log" autocomplete="off" />
-      </form>
-    </div>
+    </section>
 
-    <div class="panel">
-      <div class="panel-head sound-head">
-        <span>🔊 POSIX-Pun Soundboard</span>
-        <span style="font-size:10px;opacity:0.75">Click or trigger via FUSE</span>
-      </div>
-      <div class="sound-grid" id="sound-grid">
-        <button class="pad" data-sound="cow_bull"><span class="pad-emoji">🐂</span><span class="pad-name">CoW Bull</span><span class="pad-sub">Copy-on-Write</span></button>
-        <button class="pad" data-sound="cat_hiss"><span class="pad-emoji">🐈‍⬛</span><span class="pad-name">Cat Hiss</span><span class="pad-sub">cat spectral</span></button>
-        <button class="pad" data-sound="theremin_dream"><span class="pad-emoji">🔮</span><span class="pad-name">Theremin</span><span class="pad-sub">ls dreaming</span></button>
-        <button class="pad" data-sound="door_creak"><span class="pad-emoji">🚪</span><span class="pad-name">Door Creak</span><span class="pad-sub">cd ghost dir</span></button>
-        <button class="pad" data-sound="ghost_wail"><span class="pad-emoji">👻</span><span class="pad-name">Ghost Wail</span><span class="pad-sub">rm whiteout</span></button>
-        <button class="pad" data-sound="cursed_laugh"><span class="pad-emoji">😈</span><span class="pad-name">Evil Laugh</span><span class="pad-sub">/cursed/ rise</span></button>
-        <button class="pad" data-sound="chmod_alarm"><span class="pad-emoji">🚨</span><span class="pad-name">Klaxon</span><span class="pad-sub">chmod 777</span></button>
-        <button class="pad" data-sound="summon_gong"><span class="pad-emoji">🌩️</span><span class="pad-name">Summon Gong</span><span class="pad-sub">triage drop</span></button>
-        <button class="pad" data-sound="posix_click"><span class="pad-emoji">⚡</span><span class="pad-name">POSIX Click</span><span class="pad-sub">cache hit</span></button>
-      </div>
-    </div>
+    <!-- TAB 3: INTERACTIVE SHELL & NAMESPACE TREE -->
+    <section id="view-shell" class="view">
+      <div class="split-2">
+        <div class="panel">
+          <div class="panel-head accent-cyan">
+            <span>💻 Haunted Shell</span>
+            <span style="opacity:0.7">Synced with FUSE Brain</span>
+          </div>
+          <div class="quick-bar">
+            <button class="btn-action quick-btn" data-cmd="cat /as-json/prod-crash.log">🔄 as-json</button>
+            <button class="btn-action quick-btn" data-cmd="cat /explain/service-config.yaml">🔎 explain</button>
+            <button class="btn-action quick-btn" data-cmd="cat /dream/check-open-ports.py">⚡ dream .py</button>
+            <button class="btn-action quick-btn" data-cmd='echo "db_acquire_timeout_ms: 5000" >> /service-config.yaml'>🐂 CoW Edit</button>
+            <button class="btn-action quick-btn" data-cmd="cat /review/service-config.yaml">🩺 CoW Review</button>
+            <button class="btn-action quick-btn" data-cmd="chmod 777 /service-config.yaml">🚨 chmod 777</button>
+            <button class="btn-action quick-btn" data-cmd="rm /cursed/do-not-delete.txt">😈 rm /cursed</button>
+          </div>
+          <div id="term-out" class="term-out">Welcome to Haunted FS. Click a quick command above or type `help`.</div>
+          <form id="term-form" class="term-form">
+            <span id="prompt-cwd" class="prompt-cwd">haunted:/$</span>
+            <input id="term-input" class="term-input" placeholder="ls /ghosts or cat /as-json/prod-crash.log" autocomplete="off" />
+          </form>
+        </div>
 
-    <div class="panel">
-      <div class="panel-head tree-head">
-        <span>🌲 Spectral Namespace Tree</span>
-        <span style="font-size:10px;opacity:0.75">Click to materialize</span>
+        <div class="panel">
+          <div class="panel-head accent-posix">
+            <span>🌲 Spectral Namespace Tree</span>
+            <span style="opacity:0.7">Click any item to inspect</span>
+          </div>
+          <div id="tree-box" class="scroll-body"></div>
+        </div>
       </div>
-      <div id="tree-box" class="tree-box"></div>
-    </div>
-  </section>
+    </section>
+  </main>
 
   <script>
     let browserAudio = true;
-    const audioCache = {};
+    let wsOpen = false;
+    let hasSyscalls = false;
+    let hasLlm = false;
 
-    function playBrowserSound(soundId) {
-      if (!soundId) return;
-      const pad = document.querySelector(`.pad[data-sound="${soundId}"]`);
-      if (pad) {
-        pad.classList.add('active');
-        setTimeout(() => pad.classList.remove('active'), 450);
-      }
-      if (!browserAudio) return;
-      try {
-        const audio = new Audio(`/sounds/${soundId}.wav`);
-        audio.volume = 0.85;
-        audio.play().catch(() => {});
-      } catch {}
-    }
-
-    function updateStats(s) {
-      if (!s) return;
-      document.getElementById('st-syscalls').textContent = s.syscalls ?? 0;
-      document.getElementById('st-cow').textContent = s.cow_count ?? 0;
-      document.getElementById('st-dreamed').textContent = s.ghosts_dreamed ?? 0;
-      document.getElementById('st-mat').textContent = s.files_materialized ?? 0;
-      document.getElementById('st-summons').textContent = s.summons ?? 0;
-      document.getElementById('st-res').textContent = s.resurrections ?? 0;
-    }
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('view-' + btn.dataset.tab).classList.add('active');
+      });
+    });
 
     function showToast(msg) {
       const el = document.getElementById('error-toast');
@@ -567,26 +577,45 @@
       window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4500);
     }
 
+    function playBrowserSound(soundId) {
+      if (!soundId) return;
+      const pad = document.querySelector(`.pad[data-sound="${soundId}"]`);
+      if (pad) {
+        pad.classList.add('active');
+        setTimeout(() => pad.classList.remove('active'), 420);
+      }
+      if (!browserAudio) return;
+      try {
+        const audio = new Audio(`/sounds/${encodeURIComponent(soundId)}.wav`);
+        audio.volume = 0.9;
+        audio.play().catch(() => {});
+      } catch {}
+    }
+
+    function updateStats(s) {
+      if (!s) return;
+      document.getElementById('st-syscalls').textContent = s.syscalls ?? 0;
+      document.getElementById('st-cow').textContent = s.cow_count ?? 0;
+      document.getElementById('st-mat').textContent = s.files_materialized ?? 0;
+      document.getElementById('st-summons').textContent = s.summons ?? 0;
+    }
+
     function setHealthPills(status) {
-      const brainDot = document.getElementById('brain-dot');
-      const brainLabel = document.getElementById('brain-label');
-      brainDot.classList.toggle('online', !!status.brain_online);
-      brainLabel.textContent = status.brain_online ? 'Brain: Online' : 'Brain: Disconnected';
+      document.getElementById('brain-dot').classList.toggle('online', !!status.brain_online);
+      document.getElementById('brain-label').textContent = status.brain_online ? 'Brain: Live' : 'Brain: Offline';
 
-      const fuseDot = document.getElementById('fuse-dot');
-      const fuseLabel = document.getElementById('fuse-label');
-      fuseDot.classList.toggle('online', !!status.fuse_connected);
-      fuseLabel.textContent = status.fuse_connected ? 'FUSE Mount: Active' : 'FUSE Mount: Disconnected';
+      document.getElementById('fuse-dot').classList.toggle('online', !!status.fuse_connected);
+      document.getElementById('fuse-label').textContent = status.fuse_connected ? 'FUSE: Active' : 'FUSE: Waiting';
 
-      const lmDot = document.getElementById('lm-dot');
-      const lmLabel = document.getElementById('lm-label');
-      lmDot.classList.toggle('online', !!status.lm_online);
-      lmLabel.textContent = status.lm_online ? 'Local LLM: Connected' : 'Local LLM: Offline (Fallback)';
+      document.getElementById('lm-dot').classList.toggle('online', !!status.lm_online);
+      document.getElementById('lm-label').textContent = status.lm_online ? 'Local LLM: Live' : 'Local LLM: Fallback';
       document.getElementById('model-badge').textContent = status.lm_online ? 'Local LLM (Live)' : 'Offline Spirit Fallback';
     }
 
     function addSyscall(ev) {
       const feed = document.getElementById('syscall-feed');
+      if (!hasSyscalls) { feed.textContent = ''; hasSyscalls = true; }
+
       const row = document.createElement('div');
       const op = String(ev.op || 'SYSCALL');
       const layer = String(ev.layer || 'POSIX');
@@ -628,6 +657,8 @@
 
     function addLlm(ev) {
       const feed = document.getElementById('llm-feed');
+      if (!hasLlm) { feed.textContent = ''; hasLlm = true; }
+
       const card = document.createElement('div');
       card.className = 'llm-card';
 
@@ -640,13 +671,13 @@
       left.append(act, document.createTextNode(` — ${ev.path || ''}`));
 
       const right = document.createElement('span');
-      const sourceLabel = ev.fallback ? 'offline-fallback' : 'local-llm';
-      right.textContent = `${sourceLabel} • ${ev.latency_ms ?? 0}ms`;
-
+      right.textContent = `${ev.fallback ? 'offline-fallback' : 'local-llm'} • ${ev.latency_ms ?? 0}ms`;
       meta.append(left, right);
 
       const pre = document.createElement('pre');
-      pre.className = 'llm-out';
+      pre.className = 'code-pre';
+      pre.style.maxHeight = '140px';
+      pre.style.overflowY = 'auto';
       pre.textContent = ev.output || '';
 
       card.append(meta, pre);
@@ -672,14 +703,12 @@
           const fEl = document.createElement('div');
           fEl.className = 'tree-file';
           const tag = upperSet.has(full) ? 'UPPER' : (matSet.has(full) ? 'CACHED' : (entry.type === 'D' ? 'DIR' : 'GHOST'));
-
           const nameSpan = document.createElement('span');
           nameSpan.textContent = `${entry.type === 'D' ? '📂' : '👻'} ${entry.name}`;
           const tagSpan = document.createElement('span');
           tagSpan.style.fontSize = '10px';
           tagSpan.style.color = 'var(--muted)';
           tagSpan.textContent = tag;
-
           fEl.append(nameSpan, tagSpan);
           fEl.onclick = () => runShell(entry.type === 'D' ? `ls ${full}` : `cat ${full}`);
           box.appendChild(fEl);
@@ -712,7 +741,7 @@
         }
       } catch (err) {
         showToast(`Brain unreachable: ${err.message}`);
-        setHealthPills({ brain_online: false, fuse_connected: false, lm_online: false, model: 'offline' });
+        setHealthPills({ brain_online: false, fuse_connected: false, lm_online: false });
         outEl.textContent += `[network error] ${err.message}\n`;
       }
     }
@@ -726,7 +755,7 @@
       runShell(cmd);
     });
 
-    document.querySelectorAll('.quick-btn:not(.wb-run)').forEach(btn => {
+    document.querySelectorAll('.quick-btn').forEach(btn => {
       btn.addEventListener('click', () => runShell(btn.dataset.cmd));
     });
 
@@ -734,7 +763,7 @@
       btn.addEventListener('click', async () => {
         const fixture = btn.dataset.fixture;
         const metaEl = document.getElementById('wb-meta');
-        metaEl.textContent = `Running ${fixture}...`;
+        metaEl.textContent = `Diagnosing ${fixture}...`;
         try {
           const res = await fetch(`/api/incidents/${encodeURIComponent(fixture)}`, { method: 'POST' });
           if (!res.ok) {
@@ -760,7 +789,7 @@
     document.querySelectorAll('.pad').forEach(pad => {
       pad.addEventListener('click', async () => {
         const s = pad.dataset.sound;
-        playBrowserSound(s);
+        if (!wsOpen) playBrowserSound(s);
         try {
           const res = await fetch(`/api/sound/${encodeURIComponent(s)}`, { method: 'POST' });
           if (!res.ok) {
@@ -775,7 +804,7 @@
 
     document.getElementById('web-audio-btn').addEventListener('click', (e) => {
       browserAudio = !browserAudio;
-      e.target.textContent = browserAudio ? '🔊 Browser Audio: ON' : '🔇 Browser Audio: OFF';
+      e.target.textContent = browserAudio ? '🔊 Audio: ON' : '🔇 Audio: OFF';
     });
 
     document.getElementById('host-mute-btn').addEventListener('click', async (e) => {
@@ -787,7 +816,7 @@
           return;
         }
         const data = await res.json();
-        e.target.textContent = data.muted ? '🔇 Host afplay: MUTED' : '🎙️ Host afplay: ON';
+        e.target.textContent = data.muted ? '🔇 Host: MUTED' : '🎙️ Host: ON';
       } catch (err) {
         showToast(`Mute toggle failed: ${err.message}`);
       }
@@ -796,27 +825,17 @@
     function connectWS() {
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const ws = new WebSocket(`${proto}//${location.host}/ws`);
-      ws.onopen = () => {
-        document.getElementById('ws-dot').classList.add('online');
-        document.getElementById('ws-label').textContent = 'WS: Live';
-      };
+      ws.onopen = () => { wsOpen = true; };
       ws.onclose = () => {
-        document.getElementById('ws-dot').classList.remove('online');
-        document.getElementById('ws-label').textContent = 'WS: Reconnecting...';
-        document.getElementById('brain-dot').classList.remove('online');
-        document.getElementById('brain-label').textContent = 'Brain: Disconnected';
+        wsOpen = false;
+        setHealthPills({ brain_online: false, fuse_connected: false, lm_online: false });
         setTimeout(connectWS, 1500);
       };
       ws.onmessage = (e) => {
         const msg = JSON.parse(e.data);
         if (msg.kind === 'init') {
-          setHealthPills({
-            brain_online: true,
-            fuse_connected: !!msg.fuse_connected,
-            lm_online: !!msg.lm_online,
-            model: msg.model
-          });
-          document.getElementById('host-mute-btn').textContent = msg.muted ? '🔇 Host afplay: MUTED' : '🎙️ Host afplay: ON';
+          setHealthPills({ brain_online: true, fuse_connected: !!msg.fuse_connected, lm_online: !!msg.lm_online });
+          document.getElementById('host-mute-btn').textContent = msg.muted ? '🔇 Host: MUTED' : '🎙️ Host: ON';
           updateStats(msg.stats);
           renderTree(msg.tree);
           (msg.recent_syscalls || []).forEach(addSyscall);
@@ -824,7 +843,7 @@
         } else if (msg.kind === 'syscall') {
           addSyscall(msg);
           document.getElementById('fuse-dot').classList.add('online');
-          document.getElementById('fuse-label').textContent = 'FUSE Mount: Active';
+          document.getElementById('fuse-label').textContent = 'FUSE: Active';
         } else if (msg.kind === 'llm') {
           addLlm(msg);
         } else if (msg.kind === 'sound') {
@@ -832,7 +851,7 @@
         } else if (msg.kind === 'tree') {
           renderTree(msg.tree);
         } else if (msg.kind === 'mute') {
-          document.getElementById('host-mute-btn').textContent = msg.muted ? '🔇 Host afplay: MUTED' : '🎙️ Host afplay: ON';
+          document.getElementById('host-mute-btn').textContent = msg.muted ? '🔇 Host: MUTED' : '🎙️ Host: ON';
         }
       };
     }
@@ -842,14 +861,9 @@
         const res = await fetch('/api/status');
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const st = await res.json();
-        setHealthPills({
-          brain_online: true,
-          fuse_connected: !!st.fuse_connected,
-          lm_online: !!st.lm_online,
-          model: st.model
-        });
+        setHealthPills({ brain_online: true, fuse_connected: !!st.fuse_connected, lm_online: !!st.lm_online });
       } catch {
-        setHealthPills({ brain_online: false, fuse_connected: false, lm_online: false, model: 'offline' });
+        setHealthPills({ brain_online: false, fuse_connected: false, lm_online: false });
       }
     }
 
