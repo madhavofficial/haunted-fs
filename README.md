@@ -77,5 +77,13 @@ See [SUBMISSION.md](SUBMISSION.md) for the full Kiroween 2026 write-up and <3-mi
 
 ---
 
+## 🩺 Troubleshooting
+
+- **Check container health:** `docker compose ps` — both `haunted-brain` and `haunted-fs` should show `(healthy)` within ~30 seconds of `docker compose up --build -d`.
+- **Verify the Stitch Monitor API:** `curl -s http://127.0.0.1:1337/api/status` — look for `"ok": true` and `"fuse_connected": true` after the FUSE container starts.
+- **Tear down cleanly:** `docker compose down -v` removes both containers and the shared network; re-run `docker compose up --build -d` for a fresh start.
+
+---
+
 ## 📄 License
 MIT — see [LICENSE](LICENSE).
