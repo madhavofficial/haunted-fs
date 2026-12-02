@@ -65,7 +65,7 @@ Running `python3 scripts/benchmark_triage.py` against the 3 known-cause fixtures
 | **FR-8:** Live Stitch Monitor, On-Call Workbench & Security Containment | `test_path_traversal_and_symlink_escape_blocked`; `/api/status` | PASS (0 XSS sinks) |
 
 ## Property-Based Testing (Hypothesis)
-`tests/test_properties.py` verifies 7 invariants across randomized inputs (`7 passed in 0.28s` under Hypothesis):
+`tests/test_properties.py` verifies 8 automated tests (7 Hypothesis property-based invariants + 1 concurrent incident isolation regression test; `8 passed` under Hypothesis):
 - Path normalization idempotence & `..` elimination (`normalize_path()`).
 - OS metadata & whiteout noise rejection at arbitrary nesting depths.
 - LLM filename sanitization (no `/`, no `..`, no leading `.`, max 64 chars).
@@ -75,7 +75,7 @@ Running `python3 scripts/benchmark_triage.py` against the 3 known-cause fixtures
 - `.wh.<name>` whiteout masking hides `<name>` from `list_physical_files()` and surfaces `<name>.epitaph.md` in `/graveyard/`.
 
 ## Local LLM, Offline Fallback & Procedural Audio
-- **OpenAI-Compatible Local LLM Integration:** Connects to `LM_STUDIO_URL` (default `http://localhost:1234/v1` locally, `http://host.docker.internal:1234/v1` in Docker; tested live with `google/gemma-4-12b`) with a 1.5s probe timeout, 30s offline cooldown, and 15s generation timeout.
+- **OpenAI-Compatible Local LLM Integration:** Connects to `LM_STUDIO_URL` (default `http://localhost:1234/v1` locally, `http://host.docker.internal:1234/v1` in Docker; prefers smaller fast models when multiple are loaded) with a 1.5s probe timeout, 30s offline cooldown, and 30s generation timeout (safely bounded under the C bridge's 45s read timeout).
 - **Two-Tier Offline Fallback:**
   - If the local LLM is offline, `brain/server.py` serves deterministic evidence-parsing fallbacks (<2 ms).
   - If `haunted-brain` is stopped after warming the cached IPv4 address, `src/spectral.c` bounds `connect()` to **400 ms** (`FAST_CONNECT_TIMEOUT_MS = 400`, measured **0.409 s** in-container) and enters a mutex-protected 15s cooldown serving `/haunted-offline.txt` and fallback notices. *(Note: the 400 ms bound covers `connect()` on the cached address; cold `getaddrinfo()` DNS resolution on initial startup is synchronous.)*
@@ -96,13 +96,13 @@ make test
 ```
 *(Docker Linux FUSE 3 is the verified path; native macOS FUSE-T source compatibility is provided via `src/fuse_compat.h` but requires Homebrew `fuse-t` and was not verified in this environment.)*
 
-## Exact Under-3-Minute Demo Sequence
-1. **0:00–0:25** — Split-screen: Terminal + Stitch Monitor (`http://127.0.0.1:1337`). Run `docker compose up -d --wait` and `ls /haunted/mnt`.
-2. **0:25–0:55** — `cat /haunted/mnt/ghosts/why-did-prod-break.log` (live LLM dream + black cat hiss) & `cat /haunted/mnt/as-json/prod-crash.log | jq .` (real unstructured log piped cleanly into `jq`).
-3. **0:55–1:30** — Copy-on-Write: `echo "db_acquire_timeout_ms: 5000" >> /haunted/mnt/service-config.yaml` (**angry bull MOOO!**), show `lower/` untouched, then `cat /haunted/mnt/review/service-config.yaml` for the live AI diff review.
-4. **1:30–2:05** — Write-to-Summon: `cp /haunted/mnt/prod-crash.log /haunted/mnt/triage/` (summoning gong), then `cat /haunted/mnt/triage/root-cause.md` and `cat /haunted/mnt/triage/suggested-fix.patch`.
-5. **2:05–2:40** — `chmod 777 /haunted/mnt/service-config.yaml` (horror klaxon) + `rm /haunted/mnt/cursed/do-not-delete.txt && cat /haunted/mnt/cursed/do-not-delete.txt` (evil laugh + resurrection!).
-6. **2:40–2:55** — Show `.kiro/` specs, v1 hooks, `kiro-cli agent validate`, and `make test` Hypothesis PBT green output.
+## Exact Under-3-Minute Demo Sequence (~2:35 total — 25s safety buffer)
+1. **0:00–0:20** — Split-screen: Terminal + Stitch Monitor (`http://127.0.0.1:1337`). Run `docker compose up -d --wait` and `ls /haunted/mnt`.
+2. **0:20–0:45** — `cat /haunted/mnt/ghosts/why-did-prod-break.log` (live LLM dream + black cat hiss) & `cat /haunted/mnt/as-json/prod-crash.log | jq .` (real unstructured log piped cleanly into `jq`).
+3. **0:45–1:15** — Copy-on-Write: `echo "db_acquire_timeout_ms: 5000" >> /haunted/mnt/service-config.yaml` (**angry bull MOOO!**), show `lower/` untouched, then `cat /haunted/mnt/review/service-config.yaml` for the live AI diff review.
+4. **1:15–1:50** — On-Call Workbench & Write-to-Summon: click Incident #1 in the Stitch Monitor (showing Physical Evidence vs. Fact/Hypothesis vs. `REVIEW BEFORE APPLYING` patch), or `cp /haunted/mnt/prod-crash.log /haunted/mnt/triage/` → `cat root-cause.md`.
+5. **1:50–2:20** — `chmod 777 /haunted/mnt/service-config.yaml` (horror klaxon) + `rm /haunted/mnt/cursed/do-not-delete.txt && cat /haunted/mnt/cursed/do-not-delete.txt` (evil laugh + resurrection!).
+6. **2:20–2:35** — Show `.kiro/` specs, v1 hooks, `kiro-cli agent validate`, and `make test` (`8 passed` + 3/3 benchmark rows).
 
 ## License
 MIT License ([LICENSE](LICENSE)).

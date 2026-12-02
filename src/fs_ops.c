@@ -262,7 +262,7 @@ static int haunted_open(const char *path, struct fuse_file_info *fi) {
         spectral_emit_event("OPEN", path, is_lower ? "LOWER" : "UPPER", "physical read", "CACHE_HIT");
     }
 
-    int fd = open(resolved_path, fi->flags);
+    int fd = open(resolved_path, fi->flags | O_NOFOLLOW);
     if (fd == -1) return -errno;
 
     struct haunted_fh *h = calloc(1, sizeof(struct haunted_fh));

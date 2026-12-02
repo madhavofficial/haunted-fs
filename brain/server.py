@@ -381,7 +381,9 @@ class SpectralBrain:
                             if LM_STUDIO_MODEL and LM_STUDIO_MODEL in models:
                                 self.detected_model = LM_STUDIO_MODEL
                             else:
-                                preferred = [m for m in models if "gemma" in m.lower() or "qwen" in m.lower()]
+                                # Prefer smaller fast models (4b/3b/2b/1b) before larger ones
+                                fast = [m for m in models if any(t in m.lower() for t in ("4b", "3b", "2b", "1b", "mini", "small"))]
+                                preferred = fast or [m for m in models if "gemma" in m.lower() or "qwen" in m.lower()]
                                 self.detected_model = preferred[0] if preferred else models[0]
                             self.lm_online = True
                             return
@@ -396,7 +398,7 @@ class SpectralBrain:
 
         if self.lm_online:
             try:
-                timeout = ClientTimeout(total=15.0)
+                timeout = ClientTimeout(total=30.0)
                 payload = {
                     "model": self.detected_model,
                     "messages": [
@@ -1058,7 +1060,13 @@ async def handle_fuse_read(request: web.Request) -> web.Response:
     brain.last_fuse_contact_ts = time.time()
     path = normalize_path(request.query.get("path", "/"))
     siblings = request.query.get("siblings", "")
-    content = await brain.materialize_file(path, siblings)
+    if path.startswith("/triage/"):
+        parent = normalize_path(os.path.dirname(path))
+        lock = brain._triage_locks.setdefault(parent, asyncio.Lock())
+        async with lock:
+            content = await brain.materialize_file(path, siblings)
+    else:
+        content = await brain.materialize_file(path, siblings)
     return web.Response(body=content, content_type="application/octet-stream")
 
 
@@ -1079,7 +1087,10 @@ async def handle_fuse_summon(request: web.Request) -> web.Response:
     brain.last_fuse_contact_ts = time.time()
     path = normalize_path(request.query.get("path", "/triage/uploaded.log"))
     body = await request.text()
-    derived = await brain.summon_triage(path, body)
+    parent = normalize_path(os.path.dirname(path))
+    lock = brain._triage_locks.setdefault(parent, asyncio.Lock())
+    async with lock:
+        derived = await brain.summon_triage(path, body)
     return web.Response(text="\n".join(derived))
 
 

@@ -26,7 +26,7 @@ int execute_cow(const char *path) {
     int res = ensure_parent_dirs(path);
     if (res != 0) return res;
 
-    int fd_lower = open(lower_path, O_RDONLY);
+    int fd_lower = open(lower_path, O_RDONLY | O_NOFOLLOW);
     if (fd_lower == -1) return -errno;
 
     struct stat st;
@@ -35,7 +35,7 @@ int execute_cow(const char *path) {
         return -errno;
     }
 
-    int fd_upper = open(upper_path, O_WRONLY | O_CREAT | O_TRUNC, st.st_mode);
+    int fd_upper = open(upper_path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, st.st_mode);
     if (fd_upper == -1) {
         close(fd_lower);
         return -errno;
