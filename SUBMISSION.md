@@ -1,7 +1,7 @@
 # Haunted FS — Kiroween 2026 Submission Write-Up (Frankenstein)
 
 > **Submission Placeholders (fill in before submitting on Devpost):**
-> - **Public GitHub Repo URL:** `<INSERT_PUBLIC_GITHUB_URL>`
+> - **Public GitHub Repo URL:** https://github.com/madhavofficial/haunted-fs
 > - **Public YouTube Demo URL (<3 min):** `<INSERT_YOUTUBE_DEMO_URL>`
 
 ## Inspiration & Frankenstein Stitch
@@ -55,7 +55,7 @@ In accordance with Kiroween eligibility and disclosure rules:
 
 ## Judge Testing Instructions (For Devpost Form)
 ```bash
-git clone <INSERT_PUBLIC_GITHUB_URL> && cd haunted-fs
+git clone https://github.com/madhavofficial/haunted-fs.git && cd haunted-fs
 docker compose up --build -d --wait
 # 1. Run all 10 non-destructive FUSE integration checks:
 docker exec haunted-fs /app/tests/test_hauntedfs.sh
