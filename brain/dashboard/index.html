@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Haunted FS — Stitch Monitor</title>
+  <title>Haunted FS — Explorer &amp; Stitch Monitor</title>
   <style>
     :root {
       --bg: #080a10;
@@ -29,23 +29,18 @@
       overflow: hidden;
     }
 
-    /* Compact Header */
     header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 12px 18px;
-      background: rgba(15, 19, 29, 0.94);
+      padding: 11px 18px;
+      background: rgba(15, 19, 29, 0.95);
       border-bottom: 1px solid var(--border);
       flex-shrink: 0;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .brand { display: flex; align-items: center; gap: 10px; }
     .brand h1 {
       margin: 0;
       font-size: 15px;
@@ -55,12 +50,7 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
-    .hud {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
+    .hud { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .pill {
       padding: 4px 10px;
       border-radius: 999px;
@@ -72,36 +62,23 @@
       align-items: center;
       gap: 6px;
     }
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--danger);
-    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
     .dot.online { background: var(--posix); box-shadow: 0 0 8px var(--posix); }
-    button.pill-btn {
-      cursor: pointer;
-      font-family: inherit;
-      transition: border-color 0.15s;
-    }
+    button.pill-btn { cursor: pointer; font-family: inherit; transition: border-color 0.15s; }
     button.pill-btn:hover { border-color: var(--llm); }
 
-    /* Tab Bar + Inline Counters */
     .nav-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 10px 18px;
-      background: rgba(12, 15, 24, 0.85);
+      padding: 9px 18px;
+      background: rgba(12, 15, 24, 0.88);
       border-bottom: 1px solid var(--border);
       flex-shrink: 0;
     }
-    .tabs {
-      display: flex;
-      gap: 6px;
-    }
+    .tabs { display: flex; gap: 6px; }
     .tab-btn {
       background: transparent;
       border: 1px solid transparent;
@@ -109,7 +86,7 @@
       font-family: inherit;
       font-size: 12px;
       font-weight: 700;
-      padding: 7px 14px;
+      padding: 6px 14px;
       border-radius: 8px;
       cursor: pointer;
       transition: 0.15s;
@@ -121,15 +98,9 @@
       border-color: var(--llm);
       box-shadow: 0 0 12px rgba(184, 107, 255, 0.18);
     }
-    .counters {
-      display: flex;
-      gap: 14px;
-      font-size: 11px;
-      color: var(--muted);
-    }
+    .counters { display: flex; gap: 14px; font-size: 11px; color: var(--muted); }
     .counters strong { color: var(--text); margin-left: 4px; }
 
-    /* Main Workspace Area */
     main {
       flex: 1;
       min-height: 0;
@@ -147,6 +118,37 @@
     }
     .view.active { display: flex; }
 
+    /* Explorer Layout */
+    .addr-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .addr-input {
+      flex: 1;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+    }
+    .addr-input:focus { border-color: var(--cyan); }
+
+    .explorer-grid {
+      display: grid;
+      grid-template-columns: 220px 280px 1fr;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+    }
     .split-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -161,8 +163,8 @@
       flex: 1;
       min-height: 0;
     }
-    @media (max-width: 960px) {
-      .split-2, .split-3 { grid-template-columns: 1fr; }
+    @media (max-width: 1000px) {
+      .explorer-grid, .split-2, .split-3 { grid-template-columns: 1fr; }
     }
 
     .panel {
@@ -181,9 +183,10 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
       flex-shrink: 0;
     }
@@ -196,14 +199,90 @@
       flex: 1;
       min-height: 0;
       overflow-y: auto;
-      padding: 12px 14px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       font-size: 12px;
     }
 
-    /* Syscall Rows */
+    /* Sidebar & File Rows */
+    .nav-item, .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      color: #cbd5e1;
+      border: 1px solid transparent;
+      transition: 0.12s;
+      font-size: 12px;
+    }
+    .nav-item:hover, .file-row:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .nav-item.active, .file-row.selected {
+      background: rgba(184, 107, 255, 0.14);
+      border-color: rgba(184, 107, 255, 0.4);
+      color: var(--text);
+    }
+
+    .badge {
+      font-size: 9.5px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-align: center;
+      font-weight: 700;
+      background: rgba(57, 255, 20, 0.14);
+      color: var(--posix);
+      flex-shrink: 0;
+    }
+    .badge.SPECTRAL, .badge.GHOST { background: rgba(184, 107, 255, 0.18); color: var(--llm); }
+    .badge.CURSED, .badge.COW { background: rgba(255, 69, 103, 0.2); color: var(--danger); }
+    .badge.UPPER, .badge.DIR { background: rgba(34, 211, 238, 0.18); color: var(--cyan); }
+    .badge.CACHE { background: rgba(132, 146, 176, 0.2); color: var(--muted); }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.2);
+      flex-shrink: 0;
+    }
+    .btn-action {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-action:hover { border-color: var(--cyan); color: var(--cyan); }
+    .btn-action.danger:hover { border-color: var(--danger); color: var(--danger); }
+    .btn-action:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .code-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #dbe3f5;
+      background: rgba(0, 0, 0, 0.32);
+      padding: 12px;
+      border-radius: 8px;
+      flex: 1;
+    }
+
+    /* Syscall & LLM feeds */
     .sys-row {
       display: grid;
       grid-template-columns: 72px 86px 68px 1fr auto;
@@ -219,25 +298,7 @@
       border-left-color: var(--danger);
       background: rgba(255, 69, 103, 0.1);
     }
-    .sys-row.SUMMON {
-      border-left-color: var(--warn);
-      background: rgba(255, 176, 32, 0.09);
-    }
-    .badge {
-      font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      text-align: center;
-      font-weight: 700;
-      background: rgba(57, 255, 20, 0.14);
-      color: var(--posix);
-    }
-    .badge.SPECTRAL { background: rgba(184, 107, 255, 0.18); color: var(--llm); }
-    .badge.CURSED, .badge.COW { background: rgba(255, 69, 103, 0.2); color: var(--danger); }
-    .badge.UPPER { background: rgba(34, 211, 238, 0.18); color: var(--cyan); }
-    .badge.CACHE { background: rgba(132, 146, 176, 0.2); color: var(--muted); }
-
-    /* LLM Cards */
+    .sys-row.SUMMON { border-left-color: var(--warn); background: rgba(255, 176, 32, 0.09); }
     .llm-card {
       background: rgba(184, 107, 255, 0.06);
       border: 1px solid rgba(184, 107, 255, 0.22);
@@ -252,57 +313,7 @@
       color: var(--llm);
       margin-bottom: 6px;
     }
-    .code-pre {
-      margin: 0;
-      white-space: pre-wrap;
-      word-break: break-word;
-      font-size: 11.5px;
-      line-height: 1.5;
-      color: #dbe3f5;
-      background: rgba(0, 0, 0, 0.32);
-      padding: 10px;
-      border-radius: 6px;
-    }
 
-    /* Compact Soundboard Ribbon */
-    .sound-ribbon {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      flex-shrink: 0;
-    }
-    .ribbon-label {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--warn);
-      text-transform: uppercase;
-      margin-right: 4px;
-    }
-    .pad {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 11px;
-      padding: 5px 10px;
-      border-radius: 7px;
-      cursor: pointer;
-      transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
-    }
-    .pad:hover { border-color: var(--warn); }
-    .pad.active {
-      border-color: var(--danger);
-      box-shadow: 0 0 14px rgba(255, 69, 103, 0.55);
-      transform: scale(0.96);
-      background: rgba(255, 69, 103, 0.18);
-    }
-
-    /* Workbench Fixture Bar */
     .fixture-bar {
       display: flex;
       flex-wrap: wrap;
@@ -315,18 +326,6 @@
       border-radius: 10px;
       flex-shrink: 0;
     }
-    .btn-action {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 11.5px;
-      padding: 6px 12px;
-      border-radius: 7px;
-      cursor: pointer;
-      transition: 0.15s;
-    }
-    .btn-action:hover { border-color: var(--cyan); color: var(--cyan); }
     .review-badge {
       background: rgba(255, 176, 32, 0.18);
       color: var(--warn);
@@ -335,54 +334,6 @@
       border-radius: 4px;
       font-size: 9.5px;
     }
-
-    /* Terminal & Tree */
-    .quick-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--border);
-      background: rgba(0, 0, 0, 0.2);
-      flex-shrink: 0;
-    }
-    .term-out {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 12px 14px;
-      font-size: 12px;
-      white-space: pre-wrap;
-      line-height: 1.5;
-    }
-    .term-form {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-      border-top: 1px solid var(--border);
-      background: #0a0d14;
-      flex-shrink: 0;
-    }
-    .prompt-cwd { color: var(--posix); font-weight: 700; font-size: 12px; }
-    .term-input {
-      flex: 1;
-      background: transparent;
-      border: none;
-      outline: none;
-      color: var(--text);
-      font-family: inherit;
-      font-size: 12px;
-    }
-    .tree-dir { color: var(--llm); font-weight: 700; margin-top: 8px; cursor: pointer; }
-    .tree-file {
-      padding: 3px 0 3px 14px;
-      color: #cbd5e1;
-      cursor: pointer;
-      display: flex;
-      justify-content: space-between;
-    }
-    .tree-file:hover { color: var(--posix); }
 
     .toast {
       position: fixed;
@@ -415,15 +366,14 @@
       <div class="pill"><span id="fuse-dot" class="dot"></span><span id="fuse-label">FUSE</span></div>
       <div class="pill"><span id="lm-dot" class="dot"></span><span id="lm-label">Local LLM</span></div>
       <button id="web-audio-btn" class="pill pill-btn">🔊 Audio: ON</button>
-      <button id="host-mute-btn" class="pill pill-btn">🎙️ Host: ON</button>
     </div>
   </header>
 
   <nav class="nav-bar">
     <div class="tabs">
-      <button class="tab-btn active" data-tab="seam">⚡ Live Seam</button>
+      <button class="tab-btn active" data-tab="explorer">📂 File Explorer</button>
+      <button class="tab-btn" data-tab="seam">⚡ Live Seam</button>
       <button class="tab-btn" data-tab="workbench">🩺 On-Call Workbench</button>
-      <button class="tab-btn" data-tab="shell">💻 Shell &amp; Tree</button>
     </div>
     <div class="counters">
       <span>Syscalls<strong id="st-syscalls">0</strong></span>
@@ -436,8 +386,55 @@
   <div id="error-toast" class="toast" role="alert"></div>
 
   <main>
-    <!-- TAB 1: LIVE FRANKENSTEIN SEAM -->
-    <section id="view-seam" class="view active">
+    <!-- TAB 1: SIMULATED HAUNTED FILE EXPLORER -->
+    <section id="view-explorer" class="view active">
+      <form id="addr-form" class="addr-bar">
+        <button type="button" id="btn-up" class="btn-action" title="Parent directory">⬆ Up</button>
+        <input id="addr-input" class="addr-input" value="/" placeholder="Enter any path (e.g. /ghosts, /as-json, /find/timeout-bugs, /dream)..." />
+        <button type="submit" class="btn-action">Open</button>
+        <button type="button" id="btn-refresh" class="btn-action">↻ Refresh</button>
+      </form>
+
+      <div class="explorer-grid">
+        <!-- Sidebar Realms -->
+        <div class="panel">
+          <div class="panel-head accent-posix">
+            <span>📁 Realms</span>
+          </div>
+          <div id="realm-list" class="scroll-body"></div>
+        </div>
+
+        <!-- Directory Contents -->
+        <div class="panel">
+          <div class="panel-head accent-cyan">
+            <span id="dir-title">/</span>
+            <span id="dir-count" style="opacity:0.7">0 items</span>
+          </div>
+          <div id="file-list" class="scroll-body"></div>
+        </div>
+
+        <!-- File Preview & Actions -->
+        <div class="panel">
+          <div class="panel-head accent-llm">
+            <span id="preview-title">Select a file to materialize or inspect</span>
+            <span id="preview-badge" class="badge CACHE">IDLE</span>
+          </div>
+          <div class="action-bar">
+            <button id="act-cow" class="btn-action" disabled>🐂 Append (CoW)</button>
+            <button id="act-json" class="btn-action" disabled>🔄 as-json</button>
+            <button id="act-explain" class="btn-action" disabled>🔎 explain</button>
+            <button id="act-chmod" class="btn-action danger" disabled>🚨 chmod 777</button>
+            <button id="act-rm" class="btn-action danger" disabled>🗑️ rm</button>
+          </div>
+          <div class="scroll-body">
+            <pre id="preview-content" class="code-pre">Browse any directory on the left — or type a nonexistent path in the address bar above (like /ghosts/postmortems or /find/timeout-bugs) to watch Haunted FS dream it into existence.</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LIVE FRANKENSTEIN SEAM -->
+    <section id="view-seam" class="view">
       <div class="split-2">
         <div class="panel">
           <div class="panel-head accent-posix">
@@ -459,22 +456,9 @@
           </div>
         </div>
       </div>
-
-      <div class="sound-ribbon">
-        <span class="ribbon-label">🔊 Soundboard</span>
-        <button class="pad" data-sound="cow_bull">🐂 CoW Bull</button>
-        <button class="pad" data-sound="cat_hiss">🐈‍⬛ Cat Hiss</button>
-        <button class="pad" data-sound="theremin_dream">🔮 Theremin</button>
-        <button class="pad" data-sound="door_creak">🚪 Creak</button>
-        <button class="pad" data-sound="ghost_wail">👻 Wail</button>
-        <button class="pad" data-sound="cursed_laugh">😈 Cursed</button>
-        <button class="pad" data-sound="chmod_alarm">🚨 chmod 777</button>
-        <button class="pad" data-sound="summon_gong">🌩️ Summon</button>
-        <button class="pad" data-sound="posix_click">⚡ Click</button>
-      </div>
     </section>
 
-    <!-- TAB 2: ON-CALL INCIDENT WORKBENCH -->
+    <!-- TAB 3: ON-CALL INCIDENT WORKBENCH -->
     <section id="view-workbench" class="view">
       <div class="fixture-bar">
         <div style="display:flex;flex-wrap:wrap;gap:8px">
@@ -517,47 +501,27 @@
         </div>
       </div>
     </section>
-
-    <!-- TAB 3: INTERACTIVE SHELL & NAMESPACE TREE -->
-    <section id="view-shell" class="view">
-      <div class="split-2">
-        <div class="panel">
-          <div class="panel-head accent-cyan">
-            <span>💻 Haunted Shell</span>
-            <span style="opacity:0.7">Synced with FUSE Brain</span>
-          </div>
-          <div class="quick-bar">
-            <button class="btn-action quick-btn" data-cmd="cat /as-json/prod-crash.log">🔄 as-json</button>
-            <button class="btn-action quick-btn" data-cmd="cat /explain/service-config.yaml">🔎 explain</button>
-            <button class="btn-action quick-btn" data-cmd="cat /dream/check-open-ports.py">⚡ dream .py</button>
-            <button class="btn-action quick-btn" data-cmd='echo "db_acquire_timeout_ms: 5000" >> /service-config.yaml'>🐂 CoW Edit</button>
-            <button class="btn-action quick-btn" data-cmd="cat /review/service-config.yaml">🩺 CoW Review</button>
-            <button class="btn-action quick-btn" data-cmd="chmod 777 /service-config.yaml">🚨 chmod 777</button>
-            <button class="btn-action quick-btn" data-cmd="rm /cursed/do-not-delete.txt">😈 rm /cursed</button>
-          </div>
-          <div id="term-out" class="term-out">Welcome to Haunted FS. Click a quick command above or type `help`.</div>
-          <form id="term-form" class="term-form">
-            <span id="prompt-cwd" class="prompt-cwd">haunted:/$</span>
-            <input id="term-input" class="term-input" placeholder="ls /ghosts or cat /as-json/prod-crash.log" autocomplete="off" />
-          </form>
-        </div>
-
-        <div class="panel">
-          <div class="panel-head accent-posix">
-            <span>🌲 Spectral Namespace Tree</span>
-            <span style="opacity:0.7">Click any item to inspect</span>
-          </div>
-          <div id="tree-box" class="scroll-body"></div>
-        </div>
-      </div>
-    </section>
   </main>
 
   <script>
     let browserAudio = true;
-    let wsOpen = false;
     let hasSyscalls = false;
     let hasLlm = false;
+    let currentDir = '/';
+    let selectedFile = null;
+
+    const REALMS = [
+      { path: '/', label: '/ (Root Mount)', icon: '💾' },
+      { path: '/ghosts', label: '/ghosts', icon: '👻' },
+      { path: '/as-json', label: '/as-json', icon: '🔄' },
+      { path: '/explain', label: '/explain', icon: '🔎' },
+      { path: '/dream', label: '/dream', icon: '⚡' },
+      { path: '/find/timeout-bugs', label: '/find/timeout-bugs', icon: '🔮' },
+      { path: '/review', label: '/review', icon: '🩺' },
+      { path: '/graveyard', label: '/graveyard', icon: '🪦' },
+      { path: '/triage', label: '/triage', icon: '🌩️' },
+      { path: '/cursed', label: '/cursed', icon: '😈' }
+    ];
 
     // Tab switching
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -578,13 +542,7 @@
     }
 
     function playBrowserSound(soundId) {
-      if (!soundId) return;
-      const pad = document.querySelector(`.pad[data-sound="${soundId}"]`);
-      if (pad) {
-        pad.classList.add('active');
-        setTimeout(() => pad.classList.remove('active'), 420);
-      }
-      if (!browserAudio) return;
+      if (!soundId || !browserAudio) return;
       try {
         const audio = new Audio(`/sounds/${encodeURIComponent(soundId)}.wav`);
         audio.volume = 0.9;
@@ -603,19 +561,173 @@
     function setHealthPills(status) {
       document.getElementById('brain-dot').classList.toggle('online', !!status.brain_online);
       document.getElementById('brain-label').textContent = status.brain_online ? 'Brain: Live' : 'Brain: Offline';
-
       document.getElementById('fuse-dot').classList.toggle('online', !!status.fuse_connected);
       document.getElementById('fuse-label').textContent = status.fuse_connected ? 'FUSE: Active' : 'FUSE: Waiting';
-
       document.getElementById('lm-dot').classList.toggle('online', !!status.lm_online);
       document.getElementById('lm-label').textContent = status.lm_online ? 'Local LLM: Live' : 'Local LLM: Fallback';
       document.getElementById('model-badge').textContent = status.lm_online ? 'Local LLM (Live)' : 'Offline Spirit Fallback';
     }
 
+    async function shellCmd(cmd) {
+      const res = await fetch('/api/shell', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cmd })
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        showToast(`Explorer error (${res.status}): ${errText.slice(0, 120)}`);
+        throw new Error(errText);
+      }
+      return await res.json();
+    }
+
+    function renderRealms() {
+      const box = document.getElementById('realm-list');
+      box.textContent = '';
+      REALMS.forEach(r => {
+        const el = document.createElement('div');
+        el.className = 'nav-item' + (currentDir === r.path ? ' active' : '');
+        el.textContent = `${r.icon} ${r.label}`;
+        el.onclick = () => openDir(r.path);
+        box.appendChild(el);
+      });
+    }
+
+    function setActionState(path) {
+      const hasFile = !!path;
+      const isRootPhysical = hasFile && path.split('/').filter(Boolean).length === 1;
+      document.getElementById('act-cow').disabled = !hasFile;
+      document.getElementById('act-json').disabled = !isRootPhysical;
+      document.getElementById('act-explain').disabled = !isRootPhysical;
+      document.getElementById('act-chmod').disabled = !hasFile;
+      document.getElementById('act-rm').disabled = !hasFile;
+    }
+
+    async function openDir(dirPath) {
+      currentDir = dirPath.startsWith('/') ? dirPath : '/' + dirPath;
+      if (currentDir.length > 1 && currentDir.endsWith('/')) currentDir = currentDir.slice(0, -1);
+      document.getElementById('addr-input').value = currentDir;
+      document.getElementById('dir-title').textContent = currentDir;
+      renderRealms();
+
+      const listEl = document.getElementById('file-list');
+      listEl.textContent = 'Dreaming / reading directory...';
+      try {
+        const data = await shellCmd(`ls ${currentDir}`);
+        const items = (data.output || '').trim().split(/\s+/).filter(Boolean);
+        document.getElementById('dir-count').textContent = `${items.length} items`;
+        listEl.textContent = '';
+        if (!items.length) {
+          const empty = document.createElement('div');
+          empty.style.color = 'var(--muted)';
+          empty.textContent = '(empty directory)';
+          listEl.appendChild(empty);
+          return;
+        }
+        items.forEach(raw => {
+          const isDir = raw.endsWith('/');
+          const name = isDir ? raw.slice(0, -1) : raw;
+          const fullPath = (currentDir === '/' ? '' : currentDir) + '/' + name;
+
+          const row = document.createElement('div');
+          row.className = 'file-row' + (selectedFile === fullPath ? ' selected' : '');
+
+          const left = document.createElement('span');
+          left.style.overflow = 'hidden';
+          left.style.textOverflow = 'ellipsis';
+          left.style.whiteSpace = 'nowrap';
+          left.textContent = `${isDir ? '📂' : '📄'} ${name}`;
+
+          const badge = document.createElement('span');
+          const bKind = isDir ? 'DIR' : (currentDir === '/' ? 'POSIX' : (currentDir.startsWith('/cursed') ? 'CURSED' : 'GHOST'));
+          badge.className = 'badge ' + bKind;
+          badge.textContent = bKind;
+
+          row.append(left, badge);
+          row.onclick = () => isDir ? openDir(fullPath) : openFile(fullPath, bKind);
+          listEl.appendChild(row);
+        });
+      } catch (err) {
+        listEl.textContent = `Failed to list ${currentDir}`;
+      }
+    }
+
+    async function openFile(filePath, badgeKind) {
+      selectedFile = filePath;
+      setActionState(filePath);
+      document.getElementById('preview-title').textContent = filePath;
+      const bEl = document.getElementById('preview-badge');
+      bEl.className = 'badge ' + (badgeKind || 'SPECTRAL');
+      bEl.textContent = badgeKind || 'SPECTRAL';
+      const pre = document.getElementById('preview-content');
+      pre.textContent = `Materializing ${filePath}...`;
+
+      document.querySelectorAll('.file-row').forEach(r => r.classList.remove('selected'));
+      try {
+        const data = await shellCmd(`cat ${filePath}`);
+        pre.textContent = data.output || '(empty file)';
+      } catch (err) {
+        pre.textContent = `Error reading ${filePath}: ${err.message}`;
+      }
+    }
+
+    document.getElementById('addr-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const val = document.getElementById('addr-input').value.trim() || '/';
+      openDir(val);
+    });
+
+    document.getElementById('btn-up').addEventListener('click', () => {
+      if (currentDir === '/') return;
+      const parts = currentDir.split('/').filter(Boolean);
+      parts.pop();
+      openDir('/' + parts.join('/'));
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', () => openDir(currentDir));
+
+    document.getElementById('act-cow').addEventListener('click', async () => {
+      if (!selectedFile) return;
+      try {
+        const res = await shellCmd(`echo "# edited via Haunted Explorer" >> ${selectedFile}`);
+        document.getElementById('preview-content').textContent = res.output + '\n\nReloading file...';
+        await openFile(selectedFile, 'UPPER');
+      } catch {}
+    });
+
+    document.getElementById('act-json').addEventListener('click', async () => {
+      if (!selectedFile) return;
+      const base = selectedFile.split('/').pop();
+      await openFile(`/as-json/${base}`, 'SPECTRAL');
+    });
+
+    document.getElementById('act-explain').addEventListener('click', async () => {
+      if (!selectedFile) return;
+      const base = selectedFile.split('/').pop();
+      await openFile(`/explain/${base}`, 'SPECTRAL');
+    });
+
+    document.getElementById('act-chmod').addEventListener('click', async () => {
+      if (!selectedFile) return;
+      try {
+        const res = await shellCmd(`chmod 777 ${selectedFile}`);
+        document.getElementById('preview-content').textContent = res.output;
+      } catch {}
+    });
+
+    document.getElementById('act-rm').addEventListener('click', async () => {
+      if (!selectedFile) return;
+      try {
+        const res = await shellCmd(`rm ${selectedFile}`);
+        document.getElementById('preview-content').textContent = res.output;
+        await openDir(currentDir);
+      } catch {}
+    });
+
     function addSyscall(ev) {
       const feed = document.getElementById('syscall-feed');
       if (!hasSyscalls) { feed.textContent = ''; hasSyscalls = true; }
-
       const row = document.createElement('div');
       const op = String(ev.op || 'SYSCALL');
       const layer = String(ev.layer || 'POSIX');
@@ -658,18 +770,14 @@
     function addLlm(ev) {
       const feed = document.getElementById('llm-feed');
       if (!hasLlm) { feed.textContent = ''; hasLlm = true; }
-
       const card = document.createElement('div');
       card.className = 'llm-card';
-
       const meta = document.createElement('div');
       meta.className = 'llm-meta';
-
       const left = document.createElement('span');
       const act = document.createElement('strong');
       act.textContent = ev.action || 'LLM';
       left.append(act, document.createTextNode(` — ${ev.path || ''}`));
-
       const right = document.createElement('span');
       right.textContent = `${ev.fallback ? 'offline-fallback' : 'local-llm'} • ${ev.latency_ms ?? 0}ms`;
       meta.append(left, right);
@@ -679,85 +787,11 @@
       pre.style.maxHeight = '140px';
       pre.style.overflowY = 'auto';
       pre.textContent = ev.output || '';
-
       card.append(meta, pre);
       feed.prepend(card);
       while (feed.children.length > 25) feed.removeChild(feed.lastChild);
       updateStats(ev.stats);
     }
-
-    function renderTree(tree) {
-      if (!tree || !tree.dirs) return;
-      const box = document.getElementById('tree-box');
-      const matSet = new Set(tree.materialized || []);
-      const upperSet = new Set(tree.upper || []);
-      box.textContent = '';
-      Object.keys(tree.dirs).sort().forEach(dir => {
-        const dEl = document.createElement('div');
-        dEl.className = 'tree-dir';
-        dEl.textContent = `📁 ${dir}`;
-        dEl.onclick = () => runShell(`ls ${dir}`);
-        box.appendChild(dEl);
-        (tree.dirs[dir] || []).forEach(entry => {
-          const full = (dir === '/' ? '' : dir) + '/' + entry.name;
-          const fEl = document.createElement('div');
-          fEl.className = 'tree-file';
-          const tag = upperSet.has(full) ? 'UPPER' : (matSet.has(full) ? 'CACHED' : (entry.type === 'D' ? 'DIR' : 'GHOST'));
-          const nameSpan = document.createElement('span');
-          nameSpan.textContent = `${entry.type === 'D' ? '📂' : '👻'} ${entry.name}`;
-          const tagSpan = document.createElement('span');
-          tagSpan.style.fontSize = '10px';
-          tagSpan.style.color = 'var(--muted)';
-          tagSpan.textContent = tag;
-          fEl.append(nameSpan, tagSpan);
-          fEl.onclick = () => runShell(entry.type === 'D' ? `ls ${full}` : `cat ${full}`);
-          box.appendChild(fEl);
-        });
-      });
-    }
-
-    async function runShell(cmd) {
-      const outEl = document.getElementById('term-out');
-      const cwdEl = document.getElementById('prompt-cwd');
-      outEl.textContent += `\n${cwdEl.textContent} ${cmd}\n`;
-      outEl.scrollTop = outEl.scrollHeight;
-      try {
-        const res = await fetch('/api/shell', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cmd })
-        });
-        if (!res.ok) {
-          const errText = await res.text();
-          showToast(`Shell error (${res.status}): ${errText.slice(0, 120)}`);
-          outEl.textContent += `[error ${res.status}] ${errText}\n`;
-          return;
-        }
-        const data = await res.json();
-        cwdEl.textContent = `haunted:${data.cwd}$`;
-        if (data.output) {
-          outEl.textContent += data.output + '\n';
-          outEl.scrollTop = outEl.scrollHeight;
-        }
-      } catch (err) {
-        showToast(`Brain unreachable: ${err.message}`);
-        setHealthPills({ brain_online: false, fuse_connected: false, lm_online: false });
-        outEl.textContent += `[network error] ${err.message}\n`;
-      }
-    }
-
-    document.getElementById('term-form').addEventListener('submit', e => {
-      e.preventDefault();
-      const inp = document.getElementById('term-input');
-      const cmd = inp.value.trim();
-      if (!cmd) return;
-      inp.value = '';
-      runShell(cmd);
-    });
-
-    document.querySelectorAll('.quick-btn').forEach(btn => {
-      btn.addEventListener('click', () => runShell(btn.dataset.cmd));
-    });
 
     document.querySelectorAll('.wb-run').forEach(btn => {
       btn.addEventListener('click', async () => {
@@ -786,48 +820,15 @@
       });
     });
 
-    document.querySelectorAll('.pad').forEach(pad => {
-      pad.addEventListener('click', async () => {
-        const s = pad.dataset.sound;
-        if (!wsOpen) playBrowserSound(s);
-        try {
-          const res = await fetch(`/api/sound/${encodeURIComponent(s)}`, { method: 'POST' });
-          if (!res.ok) {
-            const errText = await res.text();
-            showToast(`Soundboard error (${res.status}): ${errText.slice(0, 120)}`);
-          }
-        } catch (err) {
-          showToast(`Soundboard request failed: ${err.message}`);
-        }
-      });
-    });
-
     document.getElementById('web-audio-btn').addEventListener('click', (e) => {
       browserAudio = !browserAudio;
       e.target.textContent = browserAudio ? '🔊 Audio: ON' : '🔇 Audio: OFF';
     });
 
-    document.getElementById('host-mute-btn').addEventListener('click', async (e) => {
-      try {
-        const res = await fetch('/api/mute', { method: 'POST' });
-        if (!res.ok) {
-          const errText = await res.text();
-          showToast(`Mute toggle error (${res.status}): ${errText.slice(0, 120)}`);
-          return;
-        }
-        const data = await res.json();
-        e.target.textContent = data.muted ? '🔇 Host: MUTED' : '🎙️ Host: ON';
-      } catch (err) {
-        showToast(`Mute toggle failed: ${err.message}`);
-      }
-    });
-
     function connectWS() {
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const ws = new WebSocket(`${proto}//${location.host}/ws`);
-      ws.onopen = () => { wsOpen = true; };
       ws.onclose = () => {
-        wsOpen = false;
         setHealthPills({ brain_online: false, fuse_connected: false, lm_online: false });
         setTimeout(connectWS, 1500);
       };
@@ -835,9 +836,7 @@
         const msg = JSON.parse(e.data);
         if (msg.kind === 'init') {
           setHealthPills({ brain_online: true, fuse_connected: !!msg.fuse_connected, lm_online: !!msg.lm_online });
-          document.getElementById('host-mute-btn').textContent = msg.muted ? '🔇 Host: MUTED' : '🎙️ Host: ON';
           updateStats(msg.stats);
-          renderTree(msg.tree);
           (msg.recent_syscalls || []).forEach(addSyscall);
           (msg.recent_llm || []).forEach(addLlm);
         } else if (msg.kind === 'syscall') {
@@ -848,10 +847,6 @@
           addLlm(msg);
         } else if (msg.kind === 'sound') {
           playBrowserSound(msg.sound);
-        } else if (msg.kind === 'tree') {
-          renderTree(msg.tree);
-        } else if (msg.kind === 'mute') {
-          document.getElementById('host-mute-btn').textContent = msg.muted ? '🔇 Host: MUTED' : '🎙️ Host: ON';
         }
       };
     }
@@ -870,6 +865,7 @@
     connectWS();
     refreshStatus();
     setInterval(refreshStatus, 5000);
+    openDir('/');
   </script>
 </body>
 </html>
