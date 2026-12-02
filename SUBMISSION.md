@@ -36,6 +36,34 @@ In accordance with Kiroween eligibility and disclosure rules:
   5. **Property-Based Testing Caught a Real Bug:** Running Hypothesis (`tests/test_properties.py`) against `brain/server.py` immediately uncovered an `IndexError` in `sanitize_filename("*")` when LLM output consisted solely of stripped punctuation, which we fixed and regression-tested.
 - **MCP / Kiro Powers:** None used; the C FUSE ↔ Spectral Brain bridge uses raw POSIX TCP sockets for minimal syscall latency.
 
+## On-Call Incident-Response Workflow & Reproducible 3-Fixture Benchmark
+Haunted FS is designed for an **on-call engineer** debugging a live incident inside a read-only production log/config snapshot (`lower`), where deterministic physical evidence and LLM-generated analysis coexist without ever mutating the original evidence:
+1. **Drop or select an incident log** (`cp prod-crash.log /haunted/mnt/triage/` or click one of the 3 fixtures in the Stitch Monitor's **On-Call Incident Workbench**).
+2. **Inspect Provenance & Fact vs. Hypothesis** in `/triage/root-cause.md`: every generated dossier records the exact source path + SHA-256 digest + generation mode (`Live Local LLM` vs. `Deterministic Offline Fallback`) and separates **`Fact (Observed Log Evidence)`** from **`Hypothesis (Generated Analysis)`**.
+3. **Review Before Applying** in `/triage/suggested-fix.patch`: every patch carries an explicit `# ⚠️ RECOMMENDATION ONLY — REVIEW BEFORE APPLYING` banner (never auto-applied). When the engineer edits `service-config.yaml`, Copy-on-Write isolates the change in `upper` (leaving `lower` untouched) and `/review/service-config.yaml` provides an automated diff review.
+
+Running `python3 scripts/benchmark_triage.py` against the 3 known-cause fixtures in `demo_env/incidents/` (offline fallback path measured below; live local LLM runs through the same script when available):
+
+| Fixture | Known Cause | Time to Diagnosis (Fallback) | Provenance | Fact/Hypothesis | Patch Guard | Expected Signals |
+|---|---|---:|:---:|:---:|:---:|:---:|
+| `01-db-pool-exhaustion.log` | `db_acquire_timeout_ms: 0` pool exhaustion | `1.0 ms` | PASS | PASS | PASS | PASS |
+| `02-redis-oom-noeviction.log` | `TTL=-1` + `noeviction` OOMKill (exit 137) | `0.6 ms` | PASS | PASS | PASS | PASS |
+| `03-null-retry-crash.log` | `NullPointerException` on retry #5 (`refundContext`) | `0.6 ms` | PASS | PASS | PASS | PASS |
+
+*(This modest 3-fixture benchmark validates reproducible latency, provenance, and output structure — not production-grade diagnostic accuracy.)*
+
+## Spec Requirement → Test Traceability Matrix
+| Spec Requirement (`.kiro/specs/haunted-fs/requirements.md`) | Automated Test(s) | Verified Result |
+|---|---|---|
+| **FR-1:** 3-Layer UnionFS (`lower` R/O + `upper` R/W + `spectral`) | `tests/test_hauntedfs.sh` [1/10, 4/10] | PASS (Docker FUSE 3) |
+| **FR-2:** Context-Aware Directory Dreaming (`ls` / `readdir`) | `tests/test_hauntedfs.sh` [1/10]; `test_sanitize_filename_safety` | PASS |
+| **FR-3:** Lazy File Materialization (`cat`, `direct_io`, `/cursed/` mutation) | `tests/test_hauntedfs.sh` [2/10, 3/10, 7/10]; `test_cursed_monotonic_mutation` | PASS |
+| **FR-4:** Copy-on-Write (`lower`/`spectral` → `upper`, `/review/`) | `tests/test_hauntedfs.sh` [4/10] | PASS (`lower` SHA-256 unchanged) |
+| **FR-5:** Write-to-Summon Automated Triage (`/triage/`) | `tests/test_hauntedfs.sh` [5/10, 6/10]; `scripts/benchmark_triage.py` | PASS (3/3 fixtures) |
+| **FR-6:** Tombstone Whiteouts (`.wh.*`, `/graveyard/`) & `/cursed/` Resurrection | `tests/test_hauntedfs.sh` [9/10, 10/10]; `test_whiteout_masking_and_graveyard_invariant` | PASS |
+| **FR-7:** POSIX-Pun Procedural Soundboard (`sounds/*.wav`) | `brain/sounds_gen.py` (9 mono 16-bit/22,050 Hz PCM WAVs) | PASS |
+| **FR-8:** Live Stitch Monitor, On-Call Workbench & Security Containment | `test_path_traversal_and_symlink_escape_blocked`; `/api/status` | PASS (0 XSS sinks) |
+
 ## Property-Based Testing (Hypothesis)
 `tests/test_properties.py` verifies 7 invariants across randomized inputs (`7 passed in 0.28s` under Hypothesis):
 - Path normalization idempotence & `..` elimination (`normalize_path()`).

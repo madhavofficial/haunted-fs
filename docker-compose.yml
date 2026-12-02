@@ -18,6 +18,7 @@ services:
     volumes:
       - ./demo_env/lower:/haunted/lower:ro
       - ./demo_env/upper:/haunted/upper
+      - ./demo_env/incidents:/app/demo_env/incidents:ro
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:1337/api/status', timeout=2)"]
       interval: 5s
@@ -47,6 +48,7 @@ services:
     volumes:
       - ./demo_env/lower:/haunted/lower:ro
       - ./demo_env/upper:/haunted/upper
+      - ./demo_env/incidents:/app/demo_env/incidents:ro
     healthcheck:
       test: ["CMD-SHELL", "test -d /haunted/mnt/ghosts"]
       interval: 5s

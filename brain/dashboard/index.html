@@ -126,6 +126,72 @@
       gap: 14px;
       padding: 14px 20px;
     }
+    .workbench {
+      margin: 14px 20px 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .wb-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      border-top: 2px solid var(--cyan);
+    }
+    .wb-cols {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 1fr;
+      gap: 12px;
+      padding: 12px 14px;
+    }
+    @media (max-width: 1100px) {
+      .wb-cols { grid-template-columns: 1fr; }
+    }
+    .wb-col {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .wb-col.evidence { border-top: 2px solid var(--posix); }
+    .wb-col.analysis { border-top: 2px solid var(--llm); }
+    .wb-col.patch { border-top: 2px solid var(--warn); }
+    .wb-tag {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .wb-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #dbe3f5;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+    .review-badge {
+      background: rgba(255, 176, 32, 0.2);
+      color: var(--warn);
+      border: 1px solid rgba(255, 176, 32, 0.45);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 9px;
+    }
     .bottom-grid {
       display: grid;
       grid-template-columns: 1.25fr 0.9fr 0.85fr;
@@ -357,6 +423,43 @@
     <div class="stat-card"><div class="stat-label">Files Materialized</div><div id="st-mat" class="stat-val" style="color:var(--cyan)">0</div></div>
     <div class="stat-card"><div class="stat-label">Triage Summons</div><div id="st-summons" class="stat-val" style="color:var(--warn)">0</div></div>
     <div class="stat-card"><div class="stat-label">Resurrections</div><div id="st-res" class="stat-val" style="color:var(--danger)">0</div></div>
+  </section>
+
+  <section class="workbench">
+    <div class="wb-bar">
+      <div style="font-size:12px;font-weight:700;color:var(--cyan);letter-spacing:0.05em;text-transform:uppercase">
+        🩺 On-Call Incident Workbench — Physical Evidence vs. Generated Analysis vs. Proposed Fix
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+        <button class="quick-btn wb-run" data-fixture="01-db-pool-exhaustion.log">▶ Incident #1: DB Pool</button>
+        <button class="quick-btn wb-run" data-fixture="02-redis-oom-noeviction.log">▶ Incident #2: Redis OOM</button>
+        <button class="quick-btn wb-run" data-fixture="03-null-retry-crash.log">▶ Incident #3: Null Retry</button>
+        <span id="wb-meta" style="font-size:10px;color:var(--muted)">Select a fixture for reproducible triage</span>
+      </div>
+    </div>
+    <div class="wb-cols">
+      <div class="wb-col evidence">
+        <div class="wb-tag" style="color:var(--posix)">
+          <span>📄 Physical Evidence (Deterministic)</span>
+          <span id="wb-src" style="color:var(--muted);font-weight:400">lower/immutable</span>
+        </div>
+        <pre id="wb-evidence" class="wb-pre">Click an Incident fixture above to inspect deterministic physical log bytes.</pre>
+      </div>
+      <div class="wb-col analysis">
+        <div class="wb-tag" style="color:var(--llm)">
+          <span>🧠 Generated Analysis (Fact vs. Hypothesis)</span>
+          <span id="wb-mode" style="color:var(--muted);font-weight:400">provenance-tracked</span>
+        </div>
+        <pre id="wb-analysis" class="wb-pre">Root-cause dossier with explicit Fact vs. Hypothesis sections will appear here.</pre>
+      </div>
+      <div class="wb-col patch">
+        <div class="wb-tag" style="color:var(--warn)">
+          <span>🩹 Proposed Fix</span>
+          <span class="review-badge">REVIEW BEFORE APPLYING</span>
+        </div>
+        <pre id="wb-patch" class="wb-pre">Recommended patch diff (never auto-applied) will appear here.</pre>
+      </div>
+    </div>
   </section>
 
   <section class="main-grid">
@@ -623,8 +726,35 @@
       runShell(cmd);
     });
 
-    document.querySelectorAll('.quick-btn').forEach(btn => {
+    document.querySelectorAll('.quick-btn:not(.wb-run)').forEach(btn => {
       btn.addEventListener('click', () => runShell(btn.dataset.cmd));
+    });
+
+    document.querySelectorAll('.wb-run').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const fixture = btn.dataset.fixture;
+        const metaEl = document.getElementById('wb-meta');
+        metaEl.textContent = `Running ${fixture}...`;
+        try {
+          const res = await fetch(`/api/incidents/${encodeURIComponent(fixture)}`, { method: 'POST' });
+          if (!res.ok) {
+            const errText = await res.text();
+            showToast(`Incident triage error (${res.status}): ${errText.slice(0, 120)}`);
+            metaEl.textContent = 'Triage failed';
+            return;
+          }
+          const data = await res.json();
+          document.getElementById('wb-src').textContent = `${data.source_path} (${data.sha256})`;
+          document.getElementById('wb-mode').textContent = `${data.mode} • ${data.latency_ms}ms`;
+          document.getElementById('wb-evidence').textContent = data.evidence || '';
+          document.getElementById('wb-analysis').textContent = data.analysis || '';
+          document.getElementById('wb-patch').textContent = data.patch || '';
+          metaEl.textContent = `Diagnosed ${data.fixture} in ${data.latency_ms}ms (${data.mode})`;
+        } catch (err) {
+          showToast(`Incident request failed: ${err.message}`);
+          metaEl.textContent = 'Brain unreachable';
+        }
+      });
     });
 
     document.querySelectorAll('.pad').forEach(pad => {

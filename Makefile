@@ -33,6 +33,7 @@ $(OBJ_DIR):
 test:
 	gcc -Wall -Wextra -fsyntax-only src/spectral.c src/logger.c
 	python3 -m pytest tests/test_properties.py -v
+	python3 scripts/benchmark_triage.py
 
 clean:
 	rm -rf $(OBJ_DIR) $(TARGET)

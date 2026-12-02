@@ -1,0 +1,4 @@
+2026-12-02T04:02:41Z WARN  [payment-worker] Gateway timeout on charge_id=ch_99281; scheduling retry #1/5
+2026-12-02T04:02:44Z INFO  [payment-worker] Cleared refundContext after initial rollback attempt
+2026-12-02T04:02:49Z FATAL [payment-worker] NullPointerException at PaymentProcessor.java:214 (refundContext is null after retry #5)
+2026-12-02T04:02:50Z ERROR [worker-supervisor] Worker process exited with status 1; 38 queued refunds stalled

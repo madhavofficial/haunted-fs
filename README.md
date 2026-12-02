@@ -71,7 +71,8 @@ All 9 `.wav` effects in `sounds/` are **procedurally synthesized** with zero ext
 - **Steering:** `.kiro/steering/{product.md, tech.md}`
 - **Agent Hooks (Kiro v1 schema):** `.kiro/hooks/haunted-fs.json`
 - **Custom Agent:** `.kiro/agents/haunted-verifier.json`
-- **Property-Based Testing (Hypothesis):** Run `make test` (`pytest tests/test_properties.py -v`) to test path normalization idempotence, OS noise filtering, filename traversal safety, path containment & symlink-escape blocking, `/as-json/` validity, `/cursed/` monotonicity, and `.wh.*` whiteout graveyard invariants.
+- **On-Call Incident Workbench & Benchmark:** 3 known-cause fixtures in `demo_env/incidents/` runnable from the Stitch Monitor UI (`http://127.0.0.1:1337`) or via `python3 scripts/benchmark_triage.py` (with explicit provenance, Fact vs. Hypothesis separation, and `REVIEW BEFORE APPLYING` patch guards).
+- **Property-Based Testing (Hypothesis):** Run `make test` (`pytest tests/test_properties.py -v` + `scripts/benchmark_triage.py`) to test path normalization idempotence, OS noise filtering, filename traversal safety, path containment & symlink-escape blocking, `/as-json/` validity, `/cursed/` monotonicity, and `.wh.*` whiteout graveyard invariants.
 
 See [SUBMISSION.md](SUBMISSION.md) for the full Kiroween 2026 write-up and <3-minute demo script.
 

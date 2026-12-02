@@ -3,6 +3,7 @@ hauntedfs
 mini_unionfs
 *.log
 !demo_env/lower/*.log
+!demo_env/incidents/*.log
 __pycache__/
 *.pyc
 .DS_Store

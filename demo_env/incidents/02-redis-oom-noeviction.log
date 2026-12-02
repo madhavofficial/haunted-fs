@@ -1,0 +1,4 @@
+2026-12-02T03:14:11Z WARN  [redis-cache] Key pattern 'session:promo-*' written with TTL=-1 (no expiry)
+2026-12-02T03:14:13Z ERROR [redis-cache] OOM command not allowed when used memory > 'maxmemory' (policy=noeviction, rss=99.1%)
+2026-12-02T03:14:15Z FATAL [k8s-kubelet] Pod checkout-api-7f9b8c-xk29p OOMKilled (exit code 137)
+2026-12-02T03:14:16Z WARN  [alertmanager] CrashLoopBackOff triggered on deployment/checkout-api (restarts=6 in 5m)

@@ -17,6 +17,7 @@ a subtle creepy layer + POSIX-pun soundboard:
 
 import asyncio
 import difflib
+import hashlib
 import json
 import os
 import platform
@@ -35,6 +36,7 @@ from sounds_gen import generate_all
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SOUNDS_DIR = ROOT_DIR / "sounds"
 DASHBOARD_DIR = Path(__file__).resolve().parent / "dashboard"
+INCIDENTS_DIR = ROOT_DIR / "demo_env" / "incidents"
 
 LOWER_DIR = Path(os.environ.get("HAUNTED_LOWER_DIR", str(ROOT_DIR / "demo_env" / "lower"))).resolve()
 UPPER_DIR = Path(os.environ.get("HAUNTED_UPPER_DIR", str(ROOT_DIR / "demo_env" / "upper"))).resolve()
@@ -197,6 +199,7 @@ class SpectralBrain:
         }
         self.cursed_reads: dict[str, int] = {}
         self.triage_sources: dict[str, str] = {}
+        self.triage_meta: dict[str, dict[str, str]] = {}
         self.find_verdicts: dict[str, bytes] = {}
         self.shell_cwd: str = "/"
 
@@ -681,32 +684,65 @@ class SpectralBrain:
             {"name": "deeper-abyss", "type": "D"},
         ]
 
-    def _fallback_read(self, path: str, siblings: str, extra_context: str = "") -> str:
+    def _fallback_read(self, path: str, siblings: str, extra_context: str = "", meta: dict[str, str] | None = None) -> str:
         ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         name = os.path.basename(path)
+        meta = meta or {}
+        src_path = meta.get("source_path", "(uploaded triage log)")
+        digest = meta.get("sha256", "n/a")
+        joined = extra_context.lower()
+
         if name == "root-cause.md" and extra_context:
             lines = [ln.strip() for ln in extra_context.splitlines() if ln.strip()]
-            findings = []
-            joined = extra_context.lower()
+            hypotheses = []
             if "pool" in joined or "timeout" in joined:
-                findings.append("- **Connection Pool Exhaustion**: Acquire timeout exceeded or unset (`0ms`), causing request pileup.")
-            if "oom" in joined or "137" in joined or "memory" in joined or "rss" in joined:
-                findings.append("- **OOMKill / Unbounded Memory**: Container hit memory limit (exit 137) — check cache eviction & TTLs.")
-            if "nullpointer" in joined or "npe" in joined or "none" in joined:
-                findings.append("- **Null Dereference on Retry**: Missing null guard in retry path triggered a fatal crash.")
-            if not findings:
-                findings.append(f"- **Primary Signal**: `{lines[0][:120] if lines else 'unstructured log'}`")
+                hypotheses.append("- **Hypothesis (Connection Pool Exhaustion):** Unbounded acquire wait (`db_acquire_timeout_ms: 0`) allowed requests to exhaust all 100 connections and stall upstream workers.")
+            if "oom" in joined or "137" in joined or "memory" in joined or "rss" in joined or "noeviction" in joined:
+                hypotheses.append("- **Hypothesis (Unbounded Cache Memory / OOMKill):** Keys written with `TTL=-1` under `maxmemory-policy=noeviction` exhausted container memory, triggering `OOMKilled` (exit 137).")
+            if "nullpointer" in joined or "npe" in joined or "refundcontext" in joined or "retry" in joined:
+                hypotheses.append("- **Hypothesis (Null Dereference on Retry):** Clearing `refundContext` during rollback left retry #5 dereferencing a null reference at `PaymentProcessor.java:214`.")
+            if not hypotheses:
+                hypotheses.append(f"- **Hypothesis (Primary Error Signal):** Failure originated near `{lines[0][:120] if lines else 'unstructured log'}`.")
             return (
-                f"# Spectral Root Cause Dossier\n_Materialized @ {ts} from {len(extra_context)}B log evidence_\n\n"
-                f"## Detected Failure Chain\n" + "\n".join(findings) + "\n\n"
-                f"## Evidence Excerpt\n" + "\n".join(f"> {ln[:120]}" for ln in lines[:4]) + "\n\n"
-                f"## Next Steps\nInspect `suggested-fix.patch` and `blameless-postmortem.md` in this directory.\n"
+                f"# Spectral Root Cause Dossier\n"
+                f"**Provenance:** Source `{src_path}` (sha256 `{digest}`, {len(extra_context)}B) | Mode: Deterministic Offline Fallback | {ts}\n\n"
+                f"## Fact (Observed Log Evidence)\n"
+                + "\n".join(f"- `{ln[:140]}`" for ln in lines[:4])
+                + "\n\n## Hypothesis (Generated Analysis)\n"
+                + "\n".join(hypotheses)
+                + "\n\n## Recommended Review Workflow\n"
+                f"1. Verify the observed log lines against `{src_path}`.\n"
+                f"2. Inspect `suggested-fix.patch` (**recommendation only — review before applying**).\n"
             )
         if name == "suggested-fix.patch":
+            header = (
+                f"# ⚠️ RECOMMENDATION ONLY — REVIEW BEFORE APPLYING\n"
+                f"# Provenance: source={src_path} sha256={digest} generated_at={ts}\n"
+            )
+            if "noeviction" in joined or "ttl=-1" in joined or "oomkilled" in joined:
+                return (
+                    header
+                    + "--- a/config/redis.conf\n+++ b/config/redis.conf\n@@ -12,2 +12,3 @@\n"
+                    "-maxmemory-policy noeviction\n"
+                    "+maxmemory-policy allkeys-lru\n"
+                    "+# Enforce default TTL on session:promo-* keys (e.g., 3600s)\n"
+                )
+            if "nullpointer" in joined or "refundcontext" in joined:
+                return (
+                    header
+                    + "--- a/src/PaymentProcessor.java\n+++ b/src/PaymentProcessor.java\n@@ -211,4 +211,7 @@ public class PaymentProcessor {\n"
+                    "     public void retryRefund(RetryEvent ev) {\n"
+                    "+        if (this.refundContext == null) {\n"
+                    "+            this.refundContext = loadRefundContext(ev.chargeId());\n"
+                    "+        }\n"
+                    "         gateway.refund(this.refundContext);\n"
+                    "     }\n"
+                )
             return (
-                "--- a/service/handler.py\n+++ b/service/handler.py\n@@ -42,3 +42,6 @@ def handle_request(ctx):\n"
-                "-    conn = pool.acquire()\n+    conn = pool.acquire(timeout=3.0)\n"
-                "+    if conn is None:\n+        raise CircuitBreakerOpen('Pool exhausted')\n"
+                header
+                + "--- a/service-config.yaml\n+++ b/service-config.yaml\n@@ -4,2 +4,2 @@\n"
+                "-db_acquire_timeout_ms: 0\n"
+                "+db_acquire_timeout_ms: 3000\n"
             )
         if "why-did-prod-break" in path:
             return (
@@ -837,28 +873,62 @@ class SpectralBrain:
 
         parent = normalize_path(os.path.dirname(path))
         triage_ctx = self.triage_sources.get(parent, "")
+        triage_meta = self.triage_meta.get(parent, {})
+        base = os.path.basename(path)
 
-        sys_prompt = (
-            "You are Haunted FS, a POSIX FUSE filesystem backed by a local LLM. "
-            "Generate useful, realistic, subtly eerie raw file contents based on the file path and context (10-18 lines). "
-            "Output ONLY raw file text with NO markdown fences."
-        )
+        if base == "root-cause.md" and triage_ctx:
+            sys_prompt = (
+                "You are Haunted FS, an on-call incident forensics daemon. "
+                "Analyze the incident log and output two strictly separated markdown sections: "
+                "`## Fact (Observed Log Evidence)` (citing exact observed lines) and "
+                "`## Hypothesis (Generated Analysis)` (probable root cause & verification steps). "
+                "Be concise and never claim certainty beyond the log evidence. No markdown code fences."
+            )
+        elif base == "suggested-fix.patch" and triage_ctx:
+            sys_prompt = (
+                "You are Haunted FS, an on-call patch recommender. "
+                "Propose a minimal unified diff (`--- a/...` / `+++ b/...`) addressing the incident log. "
+                "Output ONLY the raw unified diff with NO markdown code fences."
+            )
+        else:
+            sys_prompt = (
+                "You are Haunted FS, a POSIX FUSE filesystem backed by a local LLM. "
+                "Generate useful, realistic, subtly eerie raw file contents based on the file path and context (10-18 lines). "
+                "Output ONLY raw file text with NO markdown fences."
+            )
+
         user_prompt = f"File path: {path}\nSiblings: {siblings or 'none'}"
         if triage_ctx:
-            user_prompt += f"\n\nReal uploaded evidence in this directory:\n{triage_ctx[:2200]}"
+            user_prompt += f"\n\nReal uploaded evidence ({triage_meta.get('source_path', parent)}):\n{triage_ctx[:2200]}"
 
-        raw, used_fb, dt = await self.ask_llm(sys_prompt, user_prompt, max_tokens=380, temp=0.65)
+        raw, used_fb, dt = await self.ask_llm(sys_prompt, user_prompt, max_tokens=420, temp=0.4 if triage_ctx else 0.65)
         if used_fb or not raw:
-            raw = self._fallback_read(path, siblings, triage_ctx)
+            raw = self._fallback_read(path, siblings, triage_ctx, triage_meta)
             used_fb = True
+        else:
+            raw = strip_code_fences(raw)
+            if base == "root-cause.md" and triage_ctx:
+                prov = (
+                    f"# Spectral Root Cause Dossier\n"
+                    f"**Provenance:** Source `{triage_meta.get('source_path', parent)}` "
+                    f"(sha256 `{triage_meta.get('sha256', 'n/a')}`, {len(triage_ctx)}B) | Mode: Live Local LLM\n\n"
+                )
+                if "Provenance:" not in raw:
+                    raw = prov + raw
+            elif base == "suggested-fix.patch" and triage_ctx:
+                guard = (
+                    f"# ⚠️ RECOMMENDATION ONLY — REVIEW BEFORE APPLYING\n"
+                    f"# Provenance: source={triage_meta.get('source_path', parent)} sha256={triage_meta.get('sha256', 'n/a')} mode=live-local-llm\n"
+                )
+                if "REVIEW BEFORE APPLYING" not in raw:
+                    raw = guard + raw
 
-        content = (strip_code_fences(raw).rstrip() + "\n").encode("utf-8")
+        content = (raw.rstrip() + "\n").encode("utf-8")
         self.file_cache[path] = content
         self.cursed_reads[path] = 1
         self.stats["files_materialized"] += 1
 
         parent_list = self.dir_cache.setdefault(parent, [])
-        base = os.path.basename(path)
         if not any(e["name"] == base for e in parent_list):
             parent_list.append({"name": base, "type": "F"})
 
@@ -867,10 +937,16 @@ class SpectralBrain:
         await self.emit_tree()
         return content
 
-    async def summon_triage(self, path: str, body: str) -> list[str]:
+    async def summon_triage(self, path: str, body: str, source_path: str | None = None) -> list[str]:
         path = normalize_path(path)
         parent = normalize_path(os.path.dirname(path))
-        self.triage_sources[parent] = body[:4000]
+        trimmed = body[:4000]
+        self.triage_sources[parent] = trimmed
+        self.triage_meta[parent] = {
+            "source_path": source_path or path,
+            "sha256": hashlib.sha256(trimmed.encode("utf-8", errors="replace")).hexdigest()[:12],
+            "byte_len": str(len(trimmed)),
+        }
 
         derived = ["root-cause.md", "suggested-fix.patch", "blameless-postmortem.md"]
         entries = self.dir_cache.setdefault(parent, [])
@@ -1220,12 +1296,51 @@ async def handle_shell(request: web.Request) -> web.Response:
     return web.json_response({"cwd": brain.shell_cwd, "output": f"haunted-sh: unknown command '{cmd}' (try 'help')"})
 
 
+async def handle_list_incidents(request: web.Request) -> web.Response:
+    items = []
+    if INCIDENTS_DIR.exists():
+        for p in sorted(INCIDENTS_DIR.glob("*.log")):
+            items.append({"id": p.name, "size": p.stat().st_size})
+    return web.json_response({"incidents": items})
+
+
+async def handle_run_incident(request: web.Request) -> web.Response:
+    fixture_id = request.match_info["fixture_id"]
+    fpath = safe_resolve_under(INCIDENTS_DIR, fixture_id)
+    if fpath is None or not fpath.is_file():
+        return web.json_response({"error": f"Unknown incident fixture '{fixture_id}'"}, status=404)
+
+    t0 = time.perf_counter()
+    evidence = fpath.read_text(encoding="utf-8", errors="replace")
+    src_label = f"demo_env/incidents/{fpath.name}"
+    await brain.summon_triage(f"/triage/{fpath.name}", evidence, source_path=src_label)
+    analysis = (await brain.materialize_file("/triage/root-cause.md")).decode("utf-8", "replace")
+    patch = (await brain.materialize_file("/triage/suggested-fix.patch")).decode("utf-8", "replace")
+    dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+    meta = brain.triage_meta.get("/triage", {})
+
+    return web.json_response(
+        {
+            "fixture": fpath.name,
+            "source_path": src_label,
+            "sha256": meta.get("sha256", "n/a"),
+            "mode": "Live Local LLM" if brain.lm_online else "Deterministic Offline Fallback",
+            "latency_ms": dt_ms,
+            "evidence": evidence,
+            "analysis": analysis,
+            "patch": patch,
+        }
+    )
+
+
 def create_app() -> web.Application:
     generate_all(str(SOUNDS_DIR))
     app = web.Application()
     app.router.add_get("/", handle_index)
     app.router.add_get("/ws", handle_ws)
     app.router.add_get("/api/status", handle_status)
+    app.router.add_get("/api/incidents", handle_list_incidents)
+    app.router.add_post("/api/incidents/{fixture_id}", handle_run_incident)
     app.router.add_post("/api/shell", handle_shell)
     app.router.add_post("/api/mute", handle_toggle_mute)
     app.router.add_post("/api/sound/{sound_id}", handle_trigger_sound)

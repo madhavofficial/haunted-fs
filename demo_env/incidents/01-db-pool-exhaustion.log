@@ -1,0 +1,4 @@
+2026-12-02T02:11:04Z WARN  [checkout-api] DB connection pool utilization at 94/100 (active=94, idle=0)
+2026-12-02T02:11:09Z ERROR [checkout-api] Failed to acquire DB connection from pool (active=100/100, acquire_timeout_ms=0, wait=31402ms)
+2026-12-02T02:11:10Z ERROR [checkout-api] HTTP 503 Service Unavailable on POST /v1/orders (upstream goroutine pileup: 4,812 blocked)
+2026-12-02T02:11:12Z WARN  [config-audit] service-config.yaml has db_acquire_timeout_ms: 0 (unbounded wait enabled)
