@@ -1,0 +1,12 @@
+obj/
+hauntedfs
+mini_unionfs
+*.log
+!demo_env/lower/*.log
+__pycache__/
+*.pyc
+.DS_Store
+demo_env/upper/*
+!demo_env/upper/.gitkeep
+demo_env/mnt/*
+!demo_env/mnt/.gitkeep

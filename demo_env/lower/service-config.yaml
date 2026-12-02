@@ -1,0 +1,6 @@
+# Production Service Config (Read-Only Lower Layer)
+service: checkout-api
+replicas: 3
+db_pool_size: 100
+db_acquire_timeout_ms: 0   # <-- TODO: never set timeout to 0 in prod!
+cache_eviction: noeviction

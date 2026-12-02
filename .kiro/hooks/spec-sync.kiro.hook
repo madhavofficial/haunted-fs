@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "name": "Sync Haunted FS Spec Tasks",
+  "description": "Keeps .kiro/specs/haunted-fs/tasks.md aligned whenever architecture or Docker files change.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "Dockerfile",
+      "brain/Dockerfile",
+      "docker-compose.yml",
+      "tests/*"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Infrastructure or test files changed. Review `.kiro/specs/haunted-fs/tasks.md` and `.kiro/specs/haunted-fs/design.md` to ensure all completed items and architectural invariants stay in sync."
+  }
+}

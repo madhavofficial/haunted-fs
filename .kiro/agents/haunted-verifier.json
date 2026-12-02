@@ -1,0 +1,9 @@
+{
+  "name": "haunted-verifier",
+  "description": "Dedicated verification agent for Haunted FS that validates C FUSE compilation, Docker Compose healthchecks, spectral reads, Copy-on-Write isolation, and Hypothesis property-based tests.",
+  "tools": [
+    "read_file",
+    "run_command"
+  ],
+  "instructions": "Run `make test` for C syntax and Hypothesis PBT invariants, then verify the two-service Docker Compose stack (`brain` + `hauntedfs`) by executing `docker exec haunted-fs /app/tests/test_hauntedfs.sh` and checking `http://localhost:1337/api/status`. Fail fast on any EIO, truncation, or lower-layer mutation."
+}

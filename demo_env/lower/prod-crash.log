@@ -1,0 +1,4 @@
+2026-12-02T03:14:11Z ERROR [checkout-api] Failed to acquire DB connection from pool (active=100/100, wait=30002ms)
+2026-12-02T03:14:12Z WARN  [redis-cache] Key 'session:black-friday-promo' TTL=-1 causing unbounded memory growth (98.4% RSS)
+2026-12-02T03:14:15Z FATAL [payment-worker] NullPointerException at PaymentProcessor.java:214 (refundContext is null after retry #5)
+2026-12-02T03:14:16Z ERROR [k8s-liveness] Pod checkout-api-7f9b8c-xk29p OOMKilled (exit code 137)
