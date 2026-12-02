@@ -34,5 +34,22 @@ jobs:
       - name: Run Hypothesis Property-Based Tests
         run: pytest tests/test_properties.py -v
 
-      - name: Verify Docker Compose images build cleanly
-        run: docker compose build
+      - name: Validate Kiro v1 hook and custom agent JSON configs
+        run: |
+          python3 -m json.tool .kiro/hooks/haunted-fs.json >/dev/null
+          python3 -m json.tool .kiro/agents/haunted-verifier.json >/dev/null
+
+      - name: Verify Docker Compose build and run live FUSE integration suite
+        run: |
+          docker compose build
+          if [ -e /dev/fuse ]; then
+            docker compose up -d --wait
+            docker exec haunted-fs /app/tests/test_hauntedfs.sh
+            curl -sf http://127.0.0.1:1337/api/status | grep -q '"ok": true'
+          else
+            echo "::warning::/dev/fuse not available on runner; skipped live mount test"
+          fi
+
+      - name: Tear down Docker Compose stack
+        if: always()
+        run: docker compose down -v --remove-orphans || true

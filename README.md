@@ -69,9 +69,9 @@ All 9 `.wav` effects in `sounds/` are **procedurally synthesized** with zero ext
 ## 🛠️ Kiro Spec-Driven Development & Testing
 - **Specs:** `.kiro/specs/haunted-fs/{requirements.md, design.md, tasks.md}`
 - **Steering:** `.kiro/steering/{product.md, tech.md}`
-- **Agent Hooks:** `.kiro/hooks/verify-on-save.kiro.hook` & `.kiro/hooks/spec-sync.kiro.hook`
+- **Agent Hooks (Kiro v1 schema):** `.kiro/hooks/haunted-fs.json`
 - **Custom Agent:** `.kiro/agents/haunted-verifier.json`
-- **Property-Based Testing (Hypothesis):** Run `make test` (`pytest tests/test_properties.py -v`) to test path normalization idempotence, OS noise filtering, filename traversal safety, `/as-json/` validity, `/cursed/` monotonicity, and `.wh.*` whiteout graveyard invariants.
+- **Property-Based Testing (Hypothesis):** Run `make test` (`pytest tests/test_properties.py -v`) to test path normalization idempotence, OS noise filtering, filename traversal safety, path containment & symlink-escape blocking, `/as-json/` validity, `/cursed/` monotonicity, and `.wh.*` whiteout graveyard invariants.
 
 See [SUBMISSION.md](SUBMISSION.md) for the full Kiroween 2026 write-up and <3-minute demo script.
 

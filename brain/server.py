@@ -20,6 +20,7 @@ import difflib
 import json
 import os
 import platform
+import posixpath
 import re
 import subprocess
 import time
@@ -107,11 +108,36 @@ def is_noise_path(path: str) -> bool:
 def normalize_path(path: str) -> str:
     if not path:
         return "/"
-    return "/" + "/".join(p for p in path.split("/") if p and p != ".")
+    norm = posixpath.normpath("/" + path.lstrip("/"))
+    if not norm.startswith("/"):
+        norm = "/" + norm
+    return norm
+
+
+def safe_resolve_under(base_dir: Path, rel_name: str) -> Path | None:
+    """Resolve `rel_name` inside `base_dir`, blocking `..` and symlink escapes."""
+    if not rel_name:
+        return None
+    cleaned = rel_name.lstrip("/")
+    if not cleaned or "\x00" in cleaned:
+        return None
+    parts = Path(cleaned).parts
+    if any(p in ("..", ".") for p in parts):
+        return None
+    try:
+        base_root = base_dir.resolve()
+        candidate = (base_root / cleaned).resolve(strict=False)
+        if candidate == base_root or not candidate.is_relative_to(base_root):
+            return None
+        return candidate
+    except Exception:
+        return None
 
 
 def sanitize_filename(name: str) -> str:
-    name = name.strip().strip("`\"'*•- ").split()[0] if name.strip() else ""
+    stripped = name.strip().strip("`\"'*•- ")
+    tokens = stripped.split()
+    name = tokens[0] if tokens else ""
     name = name.strip("/")
     name = re.sub(r"[^a-zA-Z0-9._-]", "-", name)
     name = re.sub(r"-{2,}", "-", name).strip("-")
@@ -205,16 +231,16 @@ class SpectralBrain:
         return sorted(found)
 
     def read_physical_file(self, rel_name: str) -> tuple[str, str] | None:
-        """Return (layer_name, text) for a real file in upper or lower."""
+        """Return (layer_name, text) for a real file in upper or lower, enforcing containment."""
         rel_name = rel_name.lstrip("/")
         if not rel_name or is_noise_path(rel_name):
             return None
-        up = UPPER_DIR / rel_name
-        if up.is_file():
+        up = safe_resolve_under(UPPER_DIR, rel_name)
+        if up is not None and up.is_file():
             return ("UPPER", up.read_text(errors="replace"))
         if not self._is_whiteouted(rel_name):
-            lo = LOWER_DIR / rel_name
-            if lo.is_file():
+            lo = safe_resolve_under(LOWER_DIR, rel_name)
+            if lo is not None and lo.is_file():
                 return ("LOWER", lo.read_text(errors="replace"))
         return None
 
@@ -576,9 +602,9 @@ class SpectralBrain:
         return entries
 
     async def handle_cow_review(self, filename: str) -> bytes:
-        lo = LOWER_DIR / filename
-        up = UPPER_DIR / filename
-        if not (lo.is_file() and up.is_file()):
+        lo = safe_resolve_under(LOWER_DIR, filename)
+        up = safe_resolve_under(UPPER_DIR, filename)
+        if not (lo and up and lo.is_file() and up.is_file()):
             return f"# CoW Review :: {filename}\nNo Copy-on-Write diff found (edit `{filename}` first to trigger CoW!).\n".encode()
 
         diff_lines = list(
@@ -616,8 +642,8 @@ class SpectralBrain:
 
     async def handle_graveyard_epitaph(self, epitaph_name: str) -> bytes:
         orig = epitaph_name[:-len(".epitaph.md")] if epitaph_name.endswith(".epitaph.md") else epitaph_name
-        lo = LOWER_DIR / orig
-        body = lo.read_text(errors="replace") if lo.is_file() else "(Body vanished before burial)"
+        lo = safe_resolve_under(LOWER_DIR, orig)
+        body = lo.read_text(errors="replace") if (lo and lo.is_file()) else "(Body vanished before burial)"
 
         sys_prompt = (
             "You are Haunted FS's Graveyard Keeper. A file was deleted via a UnionFS `.wh.` whiteout tombstone. "
@@ -960,6 +986,7 @@ async def handle_fuse_read(request: web.Request) -> web.Response:
 
 
 async def handle_fuse_event(request: web.Request) -> web.Response:
+    brain.last_fuse_contact_ts = time.time()
     op = request.query.get("op", "SYSCALL").upper()
     path = normalize_path(request.query.get("path", "/"))
     layer = request.query.get("layer", "POSIX").upper()
@@ -972,6 +999,7 @@ async def handle_fuse_event(request: web.Request) -> web.Response:
 
 
 async def handle_fuse_summon(request: web.Request) -> web.Response:
+    brain.last_fuse_contact_ts = time.time()
     path = normalize_path(request.query.get("path", "/triage/uploaded.log"))
     body = await request.text()
     derived = await brain.summon_triage(path, body)
@@ -979,6 +1007,7 @@ async def handle_fuse_summon(request: web.Request) -> web.Response:
 
 
 async def handle_fuse_unlink(request: web.Request) -> web.Response:
+    brain.last_fuse_contact_ts = time.time()
     path = normalize_path(request.query.get("path", "/"))
     if brain.is_cursed(path):
         prev = brain.file_cache.get(path, b"You thought you could delete me.\n")
@@ -1039,6 +1068,7 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
                 "kind": "init",
                 "lm_online": brain.lm_online,
                 "model": brain.detected_model,
+                "fuse_connected": (time.time() - brain.last_fuse_contact_ts) < 60.0 if brain.last_fuse_contact_ts > 0 else False,
                 "muted": brain.muted,
                 "stats": brain.stats,
                 "tree": brain.get_tree_snapshot(),
@@ -1126,7 +1156,9 @@ async def handle_shell(request: web.Request) -> web.Response:
         target = resolve(parts[idx + 1]) if idx + 1 < len(parts) else "/haunted.txt"
         UPPER_DIR.mkdir(parents=True, exist_ok=True)
         rel = target.lstrip("/")
-        up_file = UPPER_DIR / rel
+        up_file = safe_resolve_under(UPPER_DIR, rel)
+        if up_file is None:
+            return web.json_response({"cwd": brain.shell_cwd, "output": f"haunted-sh: blocked unsafe path '{target}'"}, status=400)
         up_file.parent.mkdir(parents=True, exist_ok=True)
 
         if not up_file.exists():
@@ -1172,11 +1204,15 @@ async def handle_shell(request: web.Request) -> web.Response:
 
         rel = target.lstrip("/")
         UPPER_DIR.mkdir(parents=True, exist_ok=True)
-        up_file = UPPER_DIR / rel
+        up_file = safe_resolve_under(UPPER_DIR, rel)
+        lo_file = safe_resolve_under(LOWER_DIR, rel)
+        wh_file = safe_resolve_under(UPPER_DIR, f".wh.{rel}")
+        if up_file is None:
+            return web.json_response({"cwd": brain.shell_cwd, "output": f"haunted-sh: blocked unsafe path '{target}'"}, status=400)
         if up_file.is_file():
             up_file.unlink()
-        if (LOWER_DIR / rel).is_file():
-            (UPPER_DIR / f".wh.{rel}").touch()
+        if lo_file is not None and lo_file.is_file() and wh_file is not None:
+            wh_file.touch()
         await brain.emit_syscall("UNLINK", target, "UPPER", f"created .wh.{rel} -> /graveyard/", "UNLINK")
         await brain.emit_tree()
         return web.json_response({"cwd": brain.shell_cwd, "output": f"Buried {target} (.wh.{rel}). Inspect: cat /graveyard/{rel}.epitaph.md"})

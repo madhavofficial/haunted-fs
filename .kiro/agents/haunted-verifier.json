@@ -1,9 +1,38 @@
 {
   "name": "haunted-verifier",
-  "description": "Dedicated verification agent for Haunted FS that validates C FUSE compilation, Docker Compose healthchecks, spectral reads, Copy-on-Write isolation, and Hypothesis property-based tests.",
+  "description": "Dedicated verification agent for Haunted FS validating C FUSE compilation, Docker Compose healthchecks, spectral reads, Copy-on-Write isolation, path containment, and Hypothesis property-based tests.",
+  "prompt": "You are the Haunted FS verification agent. Inspect the repository specs, run `make test` to verify C syntax (`-Wall -Wextra`) and Hypothesis property-based tests, and validate the live two-service Docker Compose stack (`brain` + `hauntedfs`) by executing `docker exec haunted-fs /app/tests/test_hauntedfs.sh` and checking `http://127.0.0.1:1337/api/status`. Fail fast on any EIO, truncation, path traversal, or lower-layer mutation.",
   "tools": [
-    "read_file",
-    "run_command"
+    "read",
+    "shell"
   ],
-  "instructions": "Run `make test` for C syntax and Hypothesis PBT invariants, then verify the two-service Docker Compose stack (`brain` + `hauntedfs`) by executing `docker exec haunted-fs /app/tests/test_hauntedfs.sh` and checking `http://localhost:1337/api/status`. Fail fast on any EIO, truncation, or lower-layer mutation."
+  "permissions": {
+    "rules": [
+      {
+        "capability": "shell",
+        "match": [
+          "make test",
+          "pytest *",
+          "python3 -m pytest *",
+          "docker compose ps",
+          "docker exec haunted-fs /app/tests/test_hauntedfs.sh",
+          "curl -s http://127.0.0.1:1337/api/status"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "rm -rf *",
+          "sudo *"
+        ],
+        "effect": "deny"
+      }
+    ]
+  },
+  "resources": [
+    "file://../../README.md",
+    "file://../specs/haunted-fs/requirements.md",
+    "file://../specs/haunted-fs/design.md"
+  ]
 }

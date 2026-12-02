@@ -1,0 +1,28 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Verify Haunted FS on Save",
+      "description": "Runs C syntax verification and Hypothesis property-based tests whenever C FUSE or Spectral Brain source files are saved.",
+      "enabled": true,
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)src/.*\\.[ch]$|(^|/)brain/.*\\.py$",
+      "action": {
+        "type": "command",
+        "command": "make test"
+      },
+      "timeout": 60
+    },
+    {
+      "name": "Sync Haunted FS Spec Tasks",
+      "description": "Prompts Kiro to keep .kiro/specs/haunted-fs/tasks.md aligned when Docker or test files change.",
+      "enabled": true,
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)(Dockerfile|brain/Dockerfile|docker-compose\\.yml|tests/.*)$",
+      "action": {
+        "type": "agent",
+        "prompt": "Infrastructure or test files changed. Review .kiro/specs/haunted-fs/tasks.md and .kiro/specs/haunted-fs/design.md to ensure completed items and architectural invariants stay in sync."
+      }
+    }
+  ]
+}

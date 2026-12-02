@@ -4,25 +4,42 @@
 
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <netdb.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <time.h>
 #include <unistd.h>
 
 static char g_brain_host[256] = "127.0.0.1";
 static int g_brain_port = 1337;
 
+/* Synchronized connection-cache & offline cooldown state across FUSE worker threads. */
+static pthread_mutex_t g_spectral_mu = PTHREAD_MUTEX_INITIALIZER;
+static struct sockaddr_in g_cached_addr;
+static int g_has_cached_addr = 0;
+static time_t g_brain_down_until = 0;
+
+#define BRAIN_OFFLINE_COOLDOWN_SEC 15
+#define FAST_CONNECT_TIMEOUT_MS 1000
+
 void spectral_init(const char *host, int port) {
+    pthread_mutex_lock(&g_spectral_mu);
     if (host && host[0]) {
         snprintf(g_brain_host, sizeof(g_brain_host), "%s", host);
     }
     if (port > 0) {
         g_brain_port = port;
     }
+    g_has_cached_addr = 0;
+    g_brain_down_until = 0;
+    pthread_mutex_unlock(&g_spectral_mu);
 }
 
 static void url_encode(const char *src, char *dst, size_t dst_size) {
@@ -40,6 +57,55 @@ static void url_encode(const char *src, char *dst, size_t dst_size) {
         }
     }
     dst[j] = '\0';
+}
+
+/* Non-blocking TCP connect with a bounded millisecond timeout (prevents 40s stalls). */
+static int connect_with_timeout(int fd, const struct sockaddr *addr, socklen_t addrlen, int timeout_ms) {
+    int flags = fcntl(fd, F_GETFL, 0);
+    if (flags < 0) return -1;
+    if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) return -1;
+
+    int rc = connect(fd, addr, addrlen);
+    if (rc == 0) {
+        fcntl(fd, F_SETFL, flags);
+        return 0;
+    }
+    if (errno != EINPROGRESS) {
+        int saved = errno;
+        fcntl(fd, F_SETFL, flags);
+        errno = saved;
+        return -1;
+    }
+
+    fd_set wfds;
+    FD_ZERO(&wfds);
+    FD_SET(fd, &wfds);
+
+    struct timeval tv;
+    tv.tv_sec = timeout_ms / 1000;
+    tv.tv_usec = (timeout_ms % 1000) * 1000;
+
+    int sel;
+    do {
+        sel = select(fd + 1, NULL, &wfds, NULL, &tv);
+    } while (sel < 0 && errno == EINTR);
+
+    if (sel <= 0) {
+        fcntl(fd, F_SETFL, flags);
+        errno = (sel == 0) ? ETIMEDOUT : errno;
+        return -1;
+    }
+
+    int so_err = 0;
+    socklen_t len = sizeof(so_err);
+    if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &so_err, &len) < 0 || so_err != 0) {
+        fcntl(fd, F_SETFL, flags);
+        errno = so_err ? so_err : ECONNREFUSED;
+        return -1;
+    }
+
+    fcntl(fd, F_SETFL, flags);
+    return 0;
 }
 
 /* Reliable send loop handling partial writes and EINTR. */
@@ -78,8 +144,16 @@ static size_t decode_chunked(char *buf, size_t len) {
     return w;
 }
 
+static void mark_brain_offline(void) {
+    pthread_mutex_lock(&g_spectral_mu);
+    g_brain_down_until = time(NULL) + BRAIN_OFFLINE_COOLDOWN_SEC;
+    pthread_mutex_unlock(&g_spectral_mu);
+}
+
 /*
  * Minimal zero-dependency HTTP/1.1 client over POSIX TCP sockets.
+ * Uses a mutex-protected cached IP + 1s non-blocking connect + 15s offline cooldown
+ * so even the very FIRST offline read after stopping the brain fails fast (<1s).
  * Returns:
  *   0  on HTTP response received (*status_code populated),
  *  -2  when Spectral Brain TCP endpoint is unreachable (triggers C offline fallback),
@@ -99,43 +173,93 @@ static int http_request(
     if (resp_body) *resp_body = NULL;
     if (resp_len) *resp_len = 0;
 
+    time_t now = time(NULL);
+    struct sockaddr_in target_addr;
+    int use_cached = 0;
+    char host_copy[256];
+    int port_copy = 1337;
+
+    pthread_mutex_lock(&g_spectral_mu);
+    if (g_brain_down_until > now) {
+        pthread_mutex_unlock(&g_spectral_mu);
+        return -2;
+    }
+    snprintf(host_copy, sizeof(host_copy), "%s", g_brain_host);
+    port_copy = g_brain_port;
+    if (g_has_cached_addr) {
+        target_addr = g_cached_addr;
+        use_cached = 1;
+    }
+    pthread_mutex_unlock(&g_spectral_mu);
+
+    int fd = -1;
+
+    /* Fast path: connect directly to previously resolved IP without DNS round-trip */
+    if (use_cached) {
+        fd = socket(AF_INET, SOCK_STREAM, 0);
+        if (fd >= 0) {
+            if (connect_with_timeout(fd, (struct sockaddr *)&target_addr, sizeof(target_addr), FAST_CONNECT_TIMEOUT_MS) == 0) {
+                goto connected;
+            }
+            close(fd);
+            fd = -1;
+            /* Cached IP refused/timed out: enter cooldown immediately so first offline cat is fast! */
+            log_msg("[spectral] fast connect to cached %s:%d failed (errno=%d); entering %ds offline cooldown\n",
+                    host_copy, port_copy, errno, BRAIN_OFFLINE_COOLDOWN_SEC);
+            pthread_mutex_lock(&g_spectral_mu);
+            g_has_cached_addr = 0; /* Re-resolve DNS once cooldown expires in case container IP changed */
+            g_brain_down_until = time(NULL) + BRAIN_OFFLINE_COOLDOWN_SEC;
+            pthread_mutex_unlock(&g_spectral_mu);
+            return -2;
+        }
+    }
+
+    /* Cold path (startup or post-cooldown reconnect): resolve DNS once and cache IPv4 address */
     struct addrinfo hints, *res = NULL;
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
 
     char port_str[16];
-    snprintf(port_str, sizeof(port_str), "%d", g_brain_port);
-    if (getaddrinfo(g_brain_host, port_str, &hints, &res) != 0 || !res) {
-        log_msg("[spectral] DNS failed for %s:%d\n", g_brain_host, g_brain_port);
+    snprintf(port_str, sizeof(port_str), "%d", port_copy);
+    if (getaddrinfo(host_copy, port_str, &hints, &res) != 0 || !res) {
+        log_msg("[spectral] DNS failed for %s:%d; entering %ds offline cooldown\n",
+                host_copy, port_copy, BRAIN_OFFLINE_COOLDOWN_SEC);
+        mark_brain_offline();
         return -2;
     }
 
-    int fd = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    fd = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
     if (fd < 0) {
         freeaddrinfo(res);
         return -1;
     }
 
+    if (connect_with_timeout(fd, res->ai_addr, res->ai_addrlen, FAST_CONNECT_TIMEOUT_MS) < 0) {
+        int err = errno;
+        close(fd);
+        freeaddrinfo(res);
+        log_msg("[spectral] connect(%s:%d) failed: errno=%d (%s); entering %ds offline cooldown\n",
+                host_copy, port_copy, err, strerror(err), BRAIN_OFFLINE_COOLDOWN_SEC);
+        mark_brain_offline();
+        return -2;
+    }
+
+    if (res->ai_addrlen == sizeof(struct sockaddr_in)) {
+        pthread_mutex_lock(&g_spectral_mu);
+        memcpy(&g_cached_addr, res->ai_addr, sizeof(struct sockaddr_in));
+        g_has_cached_addr = 1;
+        g_brain_down_until = 0;
+        pthread_mutex_unlock(&g_spectral_mu);
+    }
+    freeaddrinfo(res);
+
+connected: ;
     struct timeval tv;
     tv.tv_sec = timeout_sec;
     tv.tv_usec = 0;
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
-
-    int conn_rc;
-    do {
-        conn_rc = connect(fd, res->ai_addr, res->ai_addrlen);
-    } while (conn_rc < 0 && errno == EINTR);
-
-    if (conn_rc < 0) {
-        int err = errno;
-        close(fd);
-        freeaddrinfo(res);
-        log_msg("[spectral] connect(%s:%d) failed: errno=%d (%s)\n", g_brain_host, g_brain_port, err, strerror(err));
-        return -2;
-    }
-    freeaddrinfo(res);
 
     char header[4096];
     int hlen = snprintf(
@@ -144,7 +268,7 @@ static int http_request(
         "Host: %s:%d\r\n"
         "Connection: close\r\n"
         "Content-Length: %zu\r\n\r\n",
-        method, uri, g_brain_host, g_brain_port, body_len
+        method, uri, host_copy, port_copy, body_len
     );
     if (hlen <= 0 || (size_t)hlen >= sizeof(header)) {
         close(fd);
@@ -206,7 +330,6 @@ static int http_request(
     sscanf(buf, "HTTP/%*s %d", &code);
     if (status_code) *status_code = code;
 
-    /* Check if Transfer-Encoding: chunked is present in response headers */
     *hdr_end = '\0';
     int is_chunked = (strcasestr(buf, "transfer-encoding: chunked") != NULL);
 
@@ -240,7 +363,8 @@ static int offline_getattr(const char *path, int *is_dir, off_t *size) {
         if (size) *size = 4096;
         return 0;
     }
-    if (strcmp(path, "/ghosts/brain-offline-notice.txt") == 0 ||
+    if (strcmp(path, "/haunted-offline.txt") == 0 ||
+        strcmp(path, "/ghosts/brain-offline-notice.txt") == 0 ||
         strcmp(path, "/triage/README-brain-offline.txt") == 0 ||
         strcmp(path, "/cursed/do-not-delete.txt") == 0) {
         if (is_dir) *is_dir = 0;
@@ -252,7 +376,7 @@ static int offline_getattr(const char *path, int *is_dir, off_t *size) {
 
 static int offline_readdir(const char *path, char *out_buf, size_t buf_size) {
     if (strcmp(path, "/") == 0) {
-        snprintf(out_buf, buf_size, "D:ghosts\nD:triage\nD:cursed\n");
+        snprintf(out_buf, buf_size, "F:haunted-offline.txt\nD:ghosts\nD:triage\nD:cursed\n");
         return 0;
     }
     if (strcmp(path, "/ghosts") == 0) {
@@ -271,15 +395,22 @@ static int offline_readdir(const char *path, char *out_buf, size_t buf_size) {
 }
 
 static int offline_read(const char *path, char **out_data, size_t *out_len) {
+    char host_copy[256];
+    int port_copy = 1337;
+    pthread_mutex_lock(&g_spectral_mu);
+    snprintf(host_copy, sizeof(host_copy), "%s", g_brain_host);
+    port_copy = g_brain_port;
+    pthread_mutex_unlock(&g_spectral_mu);
+
     char msg[1024];
     int n = snprintf(
         msg, sizeof(msg),
         "[Haunted FS :: C FUSE Offline Fallback]\n"
         "Path: %s\n"
-        "Spectral Brain (%s:%d) is currently unreachable.\n"
+        "Spectral Brain (%s:%d) is currently unreachable (cached fast-fail active for %ds).\n"
         "Physical UnionFS (lower/upper/CoW/whiteouts) remains 100%% operational.\n"
         "Start the Spectral Brain (`docker compose up -d` or `python3 brain/server.py`) for live LLM synthesis.\n",
-        path, g_brain_host, g_brain_port
+        path, host_copy, port_copy, BRAIN_OFFLINE_COOLDOWN_SEC
     );
     if (n <= 0) return -1;
     char *copy = malloc((size_t)n + 1);

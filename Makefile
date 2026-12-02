@@ -10,7 +10,7 @@ else
 endif
 
 CFLAGS = -Wall -Wextra -g $(FUSE_CFLAGS)
-LDFLAGS = $(FUSE_LIBS)
+LDFLAGS = $(FUSE_LIBS) -lpthread
 
 SRC_DIR = src
 OBJ_DIR = obj

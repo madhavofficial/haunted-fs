@@ -66,6 +66,20 @@
       align-items: center;
       gap: 8px;
     }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 99;
+      background: rgba(255, 59, 92, 0.95);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+      display: none;
+      max-width: 380px;
+    }
     .pill {
       padding: 5px 10px;
       border-radius: 999px;
@@ -326,6 +340,7 @@
       </div>
     </div>
     <div class="hud">
+      <div class="pill"><span id="brain-dot" class="dot"></span><span id="brain-label">Brain: Probing</span></div>
       <div class="pill"><span id="fuse-dot" class="dot"></span><span id="fuse-label">FUSE Mount: Waiting</span></div>
       <div class="pill"><span id="lm-dot" class="dot"></span><span id="lm-label">LM Studio: Probing...</span></div>
       <div class="pill"><span id="ws-dot" class="dot"></span><span id="ws-label">WS: Connecting</span></div>
@@ -333,6 +348,7 @@
       <button id="host-mute-btn" class="pill pill-btn">🎙️ Host afplay: ON</button>
     </div>
   </header>
+  <div id="error-toast" class="toast" role="alert"></div>
 
   <section class="stats-bar">
     <div class="stat-card"><div class="stat-label">POSIX Syscalls</div><div id="st-syscalls" class="stat-val" style="color:var(--posix)">0</div></div>
@@ -440,17 +456,68 @@
       document.getElementById('st-res').textContent = s.resurrections ?? 0;
     }
 
+    function showToast(msg) {
+      const el = document.getElementById('error-toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4500);
+    }
+
+    function setHealthPills(status) {
+      const brainDot = document.getElementById('brain-dot');
+      const brainLabel = document.getElementById('brain-label');
+      brainDot.classList.toggle('online', !!status.brain_online);
+      brainLabel.textContent = status.brain_online ? 'Brain: Online' : 'Brain: Disconnected';
+
+      const fuseDot = document.getElementById('fuse-dot');
+      const fuseLabel = document.getElementById('fuse-label');
+      fuseDot.classList.toggle('online', !!status.fuse_connected);
+      fuseLabel.textContent = status.fuse_connected ? 'FUSE Mount: Active' : 'FUSE Mount: Disconnected';
+
+      const lmDot = document.getElementById('lm-dot');
+      const lmLabel = document.getElementById('lm-label');
+      lmDot.classList.toggle('online', !!status.lm_online);
+      lmLabel.textContent = status.lm_online ? `LM Studio: ${status.model}` : 'LM Studio: Offline (Fallback)';
+      document.getElementById('model-badge').textContent = status.model || 'LM Studio';
+    }
+
     function addSyscall(ev) {
       const feed = document.getElementById('syscall-feed');
       const row = document.createElement('div');
-      row.className = `sys-row ${ev.op}`;
-      row.innerHTML = `
-        <span style="color:var(--muted)">${ev.ts}</span>
-        <strong style="color:${ev.op === 'COW' || ev.op === 'CHMOD_777' || ev.op === 'RESURRECT' ? 'var(--danger)' : 'var(--posix)'}">${ev.op}</strong>
-        <span class="badge ${ev.layer}">${ev.layer}</span>
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${ev.path} ${ev.detail || ''}">${ev.path} <span style="color:var(--muted)">${ev.detail || ''}</span></span>
-        <span style="color:var(--muted);font-size:10px">${ev.latency_ms ? ev.latency_ms + 'ms' : ''}</span>
-      `;
+      const op = String(ev.op || 'SYSCALL');
+      const layer = String(ev.layer || 'POSIX');
+      row.className = 'sys-row ' + op.replace(/[^A-Z0-9_]/g, '');
+
+      const tsEl = document.createElement('span');
+      tsEl.style.color = 'var(--muted)';
+      tsEl.textContent = ev.ts || '';
+
+      const opEl = document.createElement('strong');
+      opEl.style.color = (op === 'COW' || op === 'CHMOD_777' || op === 'RESURRECT') ? 'var(--danger)' : 'var(--posix)';
+      opEl.textContent = op;
+
+      const layerEl = document.createElement('span');
+      layerEl.className = 'badge ' + layer.replace(/[^A-Z0-9_]/g, '');
+      layerEl.textContent = layer;
+
+      const pathWrap = document.createElement('span');
+      pathWrap.style.overflow = 'hidden';
+      pathWrap.style.textOverflow = 'ellipsis';
+      pathWrap.style.whiteSpace = 'nowrap';
+      pathWrap.title = `${ev.path || ''} ${ev.detail || ''}`.trim();
+      pathWrap.textContent = `${ev.path || ''} `;
+      const detEl = document.createElement('span');
+      detEl.style.color = 'var(--muted)';
+      detEl.textContent = ev.detail || '';
+      pathWrap.appendChild(detEl);
+
+      const latEl = document.createElement('span');
+      latEl.style.color = 'var(--muted)';
+      latEl.style.fontSize = '10px';
+      latEl.textContent = ev.latency_ms ? `${ev.latency_ms}ms` : '';
+
+      row.append(tsEl, opEl, layerEl, pathWrap, latEl);
       feed.prepend(row);
       while (feed.children.length > 60) feed.removeChild(feed.lastChild);
       updateStats(ev.stats);
@@ -460,14 +527,25 @@
       const feed = document.getElementById('llm-feed');
       const card = document.createElement('div');
       card.className = 'llm-card';
-      card.innerHTML = `
-        <div class="llm-meta">
-          <span><strong>${ev.action}</strong> — ${ev.path}</span>
-          <span>${ev.model} • ${ev.latency_ms}ms</span>
-        </div>
-        <pre class="llm-out"></pre>
-      `;
-      card.querySelector('.llm-out').textContent = ev.output;
+
+      const meta = document.createElement('div');
+      meta.className = 'llm-meta';
+
+      const left = document.createElement('span');
+      const act = document.createElement('strong');
+      act.textContent = ev.action || 'LLM';
+      left.append(act, document.createTextNode(` — ${ev.path || ''}`));
+
+      const right = document.createElement('span');
+      right.textContent = `${ev.model || 'LM Studio'} • ${ev.latency_ms ?? 0}ms`;
+
+      meta.append(left, right);
+
+      const pre = document.createElement('pre');
+      pre.className = 'llm-out';
+      pre.textContent = ev.output || '';
+
+      card.append(meta, pre);
       feed.prepend(card);
       while (feed.children.length > 25) feed.removeChild(feed.lastChild);
       updateStats(ev.stats);
@@ -478,7 +556,7 @@
       const box = document.getElementById('tree-box');
       const matSet = new Set(tree.materialized || []);
       const upperSet = new Set(tree.upper || []);
-      box.innerHTML = '';
+      box.textContent = '';
       Object.keys(tree.dirs).sort().forEach(dir => {
         const dEl = document.createElement('div');
         dEl.className = 'tree-dir';
@@ -490,7 +568,15 @@
           const fEl = document.createElement('div');
           fEl.className = 'tree-file';
           const tag = upperSet.has(full) ? 'UPPER' : (matSet.has(full) ? 'CACHED' : (entry.type === 'D' ? 'DIR' : 'GHOST'));
-          fEl.innerHTML = `<span>${entry.type === 'D' ? '📂' : '👻'} ${entry.name}</span><span style="font-size:10px;color:var(--muted)">${tag}</span>`;
+
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = `${entry.type === 'D' ? '📂' : '👻'} ${entry.name}`;
+          const tagSpan = document.createElement('span');
+          tagSpan.style.fontSize = '10px';
+          tagSpan.style.color = 'var(--muted)';
+          tagSpan.textContent = tag;
+
+          fEl.append(nameSpan, tagSpan);
           fEl.onclick = () => runShell(entry.type === 'D' ? `ls ${full}` : `cat ${full}`);
           box.appendChild(fEl);
         });
@@ -502,16 +588,28 @@
       const cwdEl = document.getElementById('prompt-cwd');
       outEl.textContent += `\n${cwdEl.textContent} ${cmd}\n`;
       outEl.scrollTop = outEl.scrollHeight;
-      const res = await fetch('/api/shell', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cmd })
-      });
-      const data = await res.json();
-      cwdEl.textContent = `haunted:${data.cwd}$`;
-      if (data.output) {
-        outEl.textContent += data.output + '\n';
-        outEl.scrollTop = outEl.scrollHeight;
+      try {
+        const res = await fetch('/api/shell', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cmd })
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          showToast(`Shell error (${res.status}): ${errText.slice(0, 120)}`);
+          outEl.textContent += `[error ${res.status}] ${errText}\n`;
+          return;
+        }
+        const data = await res.json();
+        cwdEl.textContent = `haunted:${data.cwd}$`;
+        if (data.output) {
+          outEl.textContent += data.output + '\n';
+          outEl.scrollTop = outEl.scrollHeight;
+        }
+      } catch (err) {
+        showToast(`Brain unreachable: ${err.message}`);
+        setHealthPills({ brain_online: false, fuse_connected: false, lm_online: false, model: 'offline' });
+        outEl.textContent += `[network error] ${err.message}\n`;
       }
     }
 
@@ -557,15 +655,19 @@
       ws.onclose = () => {
         document.getElementById('ws-dot').classList.remove('online');
         document.getElementById('ws-label').textContent = 'WS: Reconnecting...';
+        document.getElementById('brain-dot').classList.remove('online');
+        document.getElementById('brain-label').textContent = 'Brain: Disconnected';
         setTimeout(connectWS, 1500);
       };
       ws.onmessage = (e) => {
         const msg = JSON.parse(e.data);
         if (msg.kind === 'init') {
-          const lmDot = document.getElementById('lm-dot');
-          lmDot.classList.toggle('online', !!msg.lm_online);
-          document.getElementById('lm-label').textContent = msg.lm_online ? `LM Studio: ${msg.model}` : 'LM Studio: Offline (Fallback)';
-          document.getElementById('model-badge').textContent = msg.model || 'LM Studio';
+          setHealthPills({
+            brain_online: true,
+            fuse_connected: !!msg.fuse_connected,
+            lm_online: !!msg.lm_online,
+            model: msg.model
+          });
           document.getElementById('host-mute-btn').textContent = msg.muted ? '🔇 Host afplay: MUTED' : '🎙️ Host afplay: ON';
           updateStats(msg.stats);
           renderTree(msg.tree);
@@ -586,7 +688,26 @@
         }
       };
     }
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch('/api/status');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const st = await res.json();
+        setHealthPills({
+          brain_online: true,
+          fuse_connected: !!st.fuse_connected,
+          lm_online: !!st.lm_online,
+          model: st.model
+        });
+      } catch {
+        setHealthPills({ brain_online: false, fuse_connected: false, lm_online: false, model: 'offline' });
+      }
+    }
+
     connectWS();
+    refreshStatus();
+    setInterval(refreshStatus, 5000);
   </script>
 </body>
 </html>

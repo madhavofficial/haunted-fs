@@ -2,7 +2,8 @@
 Property-Based Tests (Hypothesis) for Haunted FS POSIX x Spectral Invariants.
 
 Verifies that probabilistic LLM synthesis never violates deterministic POSIX
-path normalization, OS noise filtering, filename safety, JSON validity,
+path normalization, OS noise filtering, filename safety, path containment
+(including `..`, URL-encoded traversal, and symlink escapes), JSON validity,
 cursed-file read monotonicity, or UnionFS whiteout masking.
 
 Uses `hypothesis` when installed (pinned in requirements.txt, CI, and Docker),
@@ -11,10 +12,14 @@ with a deterministic randomized property-testing fallback for minimal local envs
 
 import asyncio
 import json
+import os
 import random
 import string
 import sys
+import tempfile
 from pathlib import Path
+
+from aiohttp.test_utils import make_mocked_request
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "brain"))
@@ -33,6 +38,7 @@ def _check_normalize_path(raw_path: str) -> None:
     assert norm.startswith("/")
     assert server.normalize_path(norm) == norm
     assert "//" not in norm
+    assert ".." not in norm.split("/")
 
 
 def _check_noise_path(prefixes: list[str], noise: str) -> None:
@@ -107,6 +113,62 @@ def _check_whiteout_masking(fname: str) -> None:
             lo.unlink(missing_ok=True)
 
 
+def _check_traversal_and_symlink_blocked(depth: int) -> None:
+    sentinel_secret = "OUTSIDE_SENTINEL_SECRET_9999"
+    with tempfile.TemporaryDirectory() as outer_tmp:
+        outer = Path(outer_tmp)
+        sentinel = outer / "secret.txt"
+        sentinel.write_text(sentinel_secret)
+
+        sandbox_lower = outer / "lower"
+        sandbox_upper = outer / "upper"
+        sandbox_lower.mkdir()
+        sandbox_upper.mkdir()
+
+        # Symlink inside upper pointing outside to sentinel
+        symlink_escape = sandbox_upper / "escape-link.txt"
+        os.symlink(sentinel, symlink_escape)
+
+        # 1. Direct `..` traversal must be rejected by safe_resolve_under
+        rel_traversal = ("../" * depth) + "secret.txt"
+        assert server.safe_resolve_under(sandbox_lower, rel_traversal) is None
+        assert server.safe_resolve_under(sandbox_upper, rel_traversal) is None
+
+        # 2. Symlink escape pointing outside root must be rejected
+        assert server.safe_resolve_under(sandbox_upper, "escape-link.txt") is None
+
+        # 3. Physical reads & HTTP boundary must never leak sentinel
+        orig_lower, orig_upper = server.LOWER_DIR, server.UPPER_DIR
+        try:
+            server.LOWER_DIR = sandbox_lower
+            server.UPPER_DIR = sandbox_upper
+            b = server.SpectralBrain()
+            b.muted = True
+            b.lm_online = False
+            b._last_lm_probe = 1e12
+
+            assert b.read_physical_file(rel_traversal) is None
+            assert b.read_physical_file("escape-link.txt") is None
+
+            # URL-encoded traversal at the HTTP handler boundary
+            orig_brain = server.brain
+            server.brain = b
+            try:
+                enc_path = "/as-json/" + ("%2e%2e%2f" * depth) + "secret.txt"
+                req = make_mocked_request("GET", f"/fuse/read?path={enc_path}")
+                resp = asyncio.run(server.handle_fuse_read(req))
+                assert sentinel_secret not in (resp.text or "")
+
+                req2 = make_mocked_request("GET", "/fuse/read?path=/as-json/escape-link.txt")
+                resp2 = asyncio.run(server.handle_fuse_read(req2))
+                assert sentinel_secret not in (resp2.text or "")
+            finally:
+                server.brain = orig_brain
+        finally:
+            server.LOWER_DIR = orig_lower
+            server.UPPER_DIR = orig_upper
+
+
 if HAS_HYPOTHESIS:
 
     @given(st.text(alphabet=st.characters(blacklist_categories=("Cs",)), max_size=80))
@@ -141,6 +203,11 @@ if HAS_HYPOTHESIS:
     @settings(max_examples=20)
     def test_whiteout_masking_and_graveyard_invariant(fname: str):
         _check_whiteout_masking(fname)
+
+    @given(st.integers(min_value=1, max_value=6))
+    @settings(max_examples=12, deadline=None)
+    def test_path_traversal_and_symlink_escape_blocked(depth: int):
+        _check_traversal_and_symlink_blocked(depth)
 
 else:
 
@@ -182,3 +249,7 @@ else:
             stem = "".join(rng.choices(string.ascii_lowercase, k=rng.randint(3, 10)))
             ext = rng.choice(["log", "txt", "yaml"])
             _check_whiteout_masking(f"{stem}.{ext}")
+
+    def test_path_traversal_and_symlink_escape_blocked():
+        for depth in (1, 2, 3, 5):
+            _check_traversal_and_symlink_blocked(depth)
