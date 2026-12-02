@@ -1323,6 +1323,7 @@ async def handle_run_incident(request: web.Request) -> web.Response:
         meta = dict(brain.triage_meta.get(scope_dir, {}))
         analysis = (await brain.materialize_file(f"{scope_dir}/root-cause.md")).decode("utf-8", "replace")
         patch = (await brain.materialize_file(f"{scope_dir}/suggested-fix.patch")).decode("utf-8", "replace")
+        mode = "Live Local LLM" if "Mode: Live Local LLM" in analysis else "Deterministic Offline Fallback"
         dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
 
     return web.json_response(
@@ -1330,7 +1331,7 @@ async def handle_run_incident(request: web.Request) -> web.Response:
             "fixture": fpath.name,
             "source_path": src_label,
             "sha256": meta.get("sha256", "n/a"),
-            "mode": "Live Local LLM" if brain.lm_online else "Deterministic Offline Fallback",
+            "mode": mode,
             "latency_ms": dt_ms,
             "evidence": evidence,
             "analysis": analysis,
