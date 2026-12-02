@@ -627,10 +627,18 @@
     });
 
     document.querySelectorAll('.pad').forEach(pad => {
-      pad.addEventListener('click', () => {
+      pad.addEventListener('click', async () => {
         const s = pad.dataset.sound;
         playBrowserSound(s);
-        fetch(`/api/sound/${s}`, { method: 'POST' });
+        try {
+          const res = await fetch(`/api/sound/${encodeURIComponent(s)}`, { method: 'POST' });
+          if (!res.ok) {
+            const errText = await res.text();
+            showToast(`Soundboard error (${res.status}): ${errText.slice(0, 120)}`);
+          }
+        } catch (err) {
+          showToast(`Soundboard request failed: ${err.message}`);
+        }
       });
     });
 
@@ -640,9 +648,18 @@
     });
 
     document.getElementById('host-mute-btn').addEventListener('click', async (e) => {
-      const res = await fetch('/api/mute', { method: 'POST' });
-      const data = await res.json();
-      e.target.textContent = data.muted ? '🔇 Host afplay: MUTED' : '🎙️ Host afplay: ON';
+      try {
+        const res = await fetch('/api/mute', { method: 'POST' });
+        if (!res.ok) {
+          const errText = await res.text();
+          showToast(`Mute toggle error (${res.status}): ${errText.slice(0, 120)}`);
+          return;
+        }
+        const data = await res.json();
+        e.target.textContent = data.muted ? '🔇 Host afplay: MUTED' : '🎙️ Host afplay: ON';
+      } catch (err) {
+        showToast(`Mute toggle failed: ${err.message}`);
+      }
     });
 
     function connectWS() {

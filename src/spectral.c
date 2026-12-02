@@ -27,7 +27,7 @@ static int g_has_cached_addr = 0;
 static time_t g_brain_down_until = 0;
 
 #define BRAIN_OFFLINE_COOLDOWN_SEC 15
-#define FAST_CONNECT_TIMEOUT_MS 1000
+#define FAST_CONNECT_TIMEOUT_MS 400
 
 void spectral_init(const char *host, int port) {
     pthread_mutex_lock(&g_spectral_mu);
