@@ -17,7 +17,7 @@ Filesystems are the most deterministic layer in userland computing: byte-exact s
 
 ## Provenance & Pre-Existing Code Disclosure
 In accordance with Kiroween eligibility and disclosure rules:
-- **Pre-existing baseline (author's own MIT-licensed work):** Haunted FS builds on top of the author's earlier MIT-licensed `mini-unionfs` coursework repository (`madhavofficial/mini-unionfs`), reusing its basic 2-layer UnionFS scaffolding (`src/path_util.c`, `src/path_util.h`, `src/logger.c`, `src/logger.h`, and initial `lower`/`upper` Copy-on-Write and `.wh.*` whiteout structure).
+- **Pre-existing baseline (author-owned coursework repository):** Haunted FS builds on top of the author's earlier `mini-unionfs` OS coursework repository (`madhavofficial/mini-unionfs`, which did not include a standalone `LICENSE` file), reusing its basic 2-layer UnionFS scaffolding (`src/path_util.c`, `src/path_util.h`, `src/logger.c`, `src/logger.h`, and initial `lower`/`upper` Copy-on-Write and `.wh.*` whiteout structure), now incorporated and distributed under this project's MIT [LICENSE](LICENSE).
 - **Net-new Kiroween 2026 work (built during the submission window):**
   - 3rd **Spectral LLM Layer** integrated into all FUSE callbacks (`src/fs_ops.c`, `src/cow.c` `execute_spectral_cow()`, `fi->direct_io = 1` dynamic byte streaming, `/dream/` executable `0755` nodes, `/triage/` Write-to-Summon, `/cursed/` resurrections, and `chmod 777` alerts).
   - Zero-dependency POSIX TCP HTTP/1.1 bridge (`src/spectral.c`, `src/spectral.h`) with chunked decoding, `EINTR`-safe I/O, mutex-protected IPv4 caching, 400 ms bounded `connect()`, and built-in C offline fallback.

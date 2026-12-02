@@ -478,8 +478,8 @@
       const lmDot = document.getElementById('lm-dot');
       const lmLabel = document.getElementById('lm-label');
       lmDot.classList.toggle('online', !!status.lm_online);
-      lmLabel.textContent = status.lm_online ? `Local LLM: ${status.model}` : 'Local LLM: Offline (Fallback)';
-      document.getElementById('model-badge').textContent = status.model || 'Local LLM';
+      lmLabel.textContent = status.lm_online ? 'Local LLM: Connected' : 'Local LLM: Offline (Fallback)';
+      document.getElementById('model-badge').textContent = status.lm_online ? 'Local LLM (Live)' : 'Offline Spirit Fallback';
     }
 
     function addSyscall(ev) {
@@ -537,7 +537,8 @@
       left.append(act, document.createTextNode(` — ${ev.path || ''}`));
 
       const right = document.createElement('span');
-      right.textContent = `${ev.model || 'Local LLM'} • ${ev.latency_ms ?? 0}ms`;
+      const sourceLabel = ev.fallback ? 'offline-fallback' : 'local-llm';
+      right.textContent = `${sourceLabel} • ${ev.latency_ms ?? 0}ms`;
 
       meta.append(left, right);
 

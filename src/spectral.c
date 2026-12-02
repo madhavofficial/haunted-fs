@@ -77,14 +77,14 @@ static int connect_with_timeout(int fd, const struct sockaddr *addr, socklen_t a
         return -1;
     }
 
-    struct timeval start_tv, now_tv;
-    gettimeofday(&start_tv, NULL);
+    struct timespec start_ts, now_ts;
+    clock_gettime(CLOCK_MONOTONIC, &start_ts);
 
     int sel;
     for (;;) {
-        gettimeofday(&now_tv, NULL);
-        long elapsed_ms = (now_tv.tv_sec - start_tv.tv_sec) * 1000L +
-                          (now_tv.tv_usec - start_tv.tv_usec) / 1000L;
+        clock_gettime(CLOCK_MONOTONIC, &now_ts);
+        long elapsed_ms = (now_ts.tv_sec - start_ts.tv_sec) * 1000L +
+                          (now_ts.tv_nsec - start_ts.tv_nsec) / 1000000L;
         long rem_ms = timeout_ms - elapsed_ms;
         if (rem_ms <= 0) {
             sel = 0;

@@ -1,6 +1,6 @@
 # Haunted FS — Implementation Tasks
 
-- [x] Start from author's MIT-licensed `mini-unionfs` baseline (`path_util`, `logger`, basic UnionFS layout) with full provenance disclosure in `SUBMISSION.md`
+- [x] Start from author-owned `mini-unionfs` baseline (`path_util`, `logger`, basic UnionFS layout), now distributed under this project's MIT `LICENSE` with full provenance disclosure in `SUBMISSION.md`
 - [x] Author `.kiro/` specs, steering docs, agent hooks, and custom verifier agent
 - [x] Build `brain/sounds_gen.py` to procedurally synthesize all 9 POSIX-pun `.wav` sound effects
 - [x] Build `brain/server.py` (Spectral Brain, LM Studio integration, 6 semantic realms, Write-to-Summon triage, Soundboard, WebSocket hub, offline fallback)
