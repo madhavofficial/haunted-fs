@@ -1321,10 +1321,26 @@ async def handle_shell(request: web.Request) -> web.Response:
         wh_file = safe_resolve_under(UPPER_DIR, f".wh.{rel}")
         if up_file is None:
             return web.json_response({"cwd": brain.shell_cwd, "output": f"haunted-sh: blocked unsafe path '{target}'"}, status=400)
-        if up_file.is_file():
-            up_file.unlink()
-        if lo_file is not None and lo_file.is_file() and wh_file is not None:
-            wh_file.touch()
+        if target.startswith("/triage/"):
+            parent = normalize_path(os.path.dirname(target))
+            lock = brain._triage_locks.setdefault(parent, asyncio.Lock())
+            async with lock:
+                if up_file.is_file():
+                    up_file.unlink()
+                if lo_file is not None and lo_file.is_file() and wh_file is not None:
+                    wh_file.touch()
+                brain.file_cache.pop(target, None)
+                meta = brain.triage_meta.get(parent, {})
+                if meta.get("source_path") == target:
+                    brain.triage_sources.pop(parent, None)
+                    brain.triage_meta.pop(parent, None)
+                    for name in ("root-cause.md", "suggested-fix.patch", "blameless-postmortem.md"):
+                        brain.file_cache.pop(f"{parent.rstrip('/')}/{name}", None)
+        else:
+            if up_file.is_file():
+                up_file.unlink()
+            if lo_file is not None and lo_file.is_file() and wh_file is not None:
+                wh_file.touch()
         await brain.emit_syscall("UNLINK", target, "UPPER", f"created .wh.{rel} -> /graveyard/", "UNLINK")
         await brain.emit_tree()
         return web.json_response({"cwd": brain.shell_cwd, "output": f"Buried {target} (.wh.{rel}). Inspect: cat /graveyard/{rel}.epitaph.md"})
