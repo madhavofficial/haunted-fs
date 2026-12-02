@@ -342,7 +342,7 @@
     <div class="hud">
       <div class="pill"><span id="brain-dot" class="dot"></span><span id="brain-label">Brain: Probing</span></div>
       <div class="pill"><span id="fuse-dot" class="dot"></span><span id="fuse-label">FUSE Mount: Waiting</span></div>
-      <div class="pill"><span id="lm-dot" class="dot"></span><span id="lm-label">LM Studio: Probing...</span></div>
+      <div class="pill"><span id="lm-dot" class="dot"></span><span id="lm-label">Local LLM: Probing...</span></div>
       <div class="pill"><span id="ws-dot" class="dot"></span><span id="ws-label">WS: Connecting</span></div>
       <button id="web-audio-btn" class="pill pill-btn">🔊 Browser Audio: ON</button>
       <button id="host-mute-btn" class="pill pill-btn">🎙️ Host afplay: ON</button>
@@ -371,7 +371,7 @@
     <div class="panel">
       <div class="panel-head llm-head">
         <span>🧠 Probabilistic Local LLM Brain</span>
-        <span id="model-badge" style="font-size:10px;opacity:0.8">LM Studio</span>
+        <span id="model-badge" style="font-size:10px;opacity:0.8">Local LLM</span>
       </div>
       <div id="llm-feed" class="feed"></div>
     </div>
@@ -478,8 +478,8 @@
       const lmDot = document.getElementById('lm-dot');
       const lmLabel = document.getElementById('lm-label');
       lmDot.classList.toggle('online', !!status.lm_online);
-      lmLabel.textContent = status.lm_online ? `LM Studio: ${status.model}` : 'LM Studio: Offline (Fallback)';
-      document.getElementById('model-badge').textContent = status.model || 'LM Studio';
+      lmLabel.textContent = status.lm_online ? `Local LLM: ${status.model}` : 'Local LLM: Offline (Fallback)';
+      document.getElementById('model-badge').textContent = status.model || 'Local LLM';
     }
 
     function addSyscall(ev) {
@@ -537,7 +537,7 @@
       left.append(act, document.createTextNode(` — ${ev.path || ''}`));
 
       const right = document.createElement('span');
-      right.textContent = `${ev.model || 'LM Studio'} • ${ev.latency_ms ?? 0}ms`;
+      right.textContent = `${ev.model || 'Local LLM'} • ${ev.latency_ms ?? 0}ms`;
 
       meta.append(left, right);
 

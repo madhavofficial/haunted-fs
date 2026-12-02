@@ -77,18 +77,32 @@ static int connect_with_timeout(int fd, const struct sockaddr *addr, socklen_t a
         return -1;
     }
 
-    fd_set wfds;
-    FD_ZERO(&wfds);
-    FD_SET(fd, &wfds);
-
-    struct timeval tv;
-    tv.tv_sec = timeout_ms / 1000;
-    tv.tv_usec = (timeout_ms % 1000) * 1000;
+    struct timeval start_tv, now_tv;
+    gettimeofday(&start_tv, NULL);
 
     int sel;
-    do {
+    for (;;) {
+        gettimeofday(&now_tv, NULL);
+        long elapsed_ms = (now_tv.tv_sec - start_tv.tv_sec) * 1000L +
+                          (now_tv.tv_usec - start_tv.tv_usec) / 1000L;
+        long rem_ms = timeout_ms - elapsed_ms;
+        if (rem_ms <= 0) {
+            sel = 0;
+            break;
+        }
+
+        fd_set wfds;
+        FD_ZERO(&wfds);
+        FD_SET(fd, &wfds);
+
+        struct timeval tv;
+        tv.tv_sec = rem_ms / 1000;
+        tv.tv_usec = (rem_ms % 1000) * 1000;
+
         sel = select(fd + 1, NULL, &wfds, NULL, &tv);
-    } while (sel < 0 && errno == EINTR);
+        if (sel < 0 && errno == EINTR) continue;
+        break;
+    }
 
     if (sel <= 0) {
         fcntl(fd, F_SETFL, flags);

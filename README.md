@@ -30,7 +30,7 @@ docker compose up --build -d
 # 1. Open the live Stitch Monitor Dashboard:
 #    http://localhost:1337
 
-# 2. Run the automated 8-check FUSE end-to-end suite inside the mounted container:
+# 2. Run the automated 10-check non-destructive FUSE end-to-end suite inside the mounted container:
 docker exec haunted-fs /app/tests/test_hauntedfs.sh
 
 # 3. Or explore interactively:
