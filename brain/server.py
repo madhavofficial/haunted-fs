@@ -200,6 +200,7 @@ class SpectralBrain:
         self.cursed_reads: dict[str, int] = {}
         self.triage_sources: dict[str, str] = {}
         self.triage_meta: dict[str, dict[str, str]] = {}
+        self._triage_locks: dict[str, asyncio.Lock] = {}
         self.find_verdicts: dict[str, bytes] = {}
         self.shell_cwd: str = "/"
 
@@ -1310,14 +1311,19 @@ async def handle_run_incident(request: web.Request) -> web.Response:
     if fpath is None or not fpath.is_file():
         return web.json_response({"error": f"Unknown incident fixture '{fixture_id}'"}, status=404)
 
-    t0 = time.perf_counter()
-    evidence = fpath.read_text(encoding="utf-8", errors="replace")
-    src_label = f"demo_env/incidents/{fpath.name}"
-    await brain.summon_triage(f"/triage/{fpath.name}", evidence, source_path=src_label)
-    analysis = (await brain.materialize_file("/triage/root-cause.md")).decode("utf-8", "replace")
-    patch = (await brain.materialize_file("/triage/suggested-fix.patch")).decode("utf-8", "replace")
-    dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-    meta = brain.triage_meta.get("/triage", {})
+    # Scope triage state per incident AND serialize concurrent runs for the same incident
+    scope_dir = f"/triage/incidents/{fpath.stem}"
+    lock = brain._triage_locks.setdefault(scope_dir, asyncio.Lock())
+
+    async with lock:
+        t0 = time.perf_counter()
+        evidence = fpath.read_text(encoding="utf-8", errors="replace")
+        src_label = f"demo_env/incidents/{fpath.name}"
+        await brain.summon_triage(f"{scope_dir}/{fpath.name}", evidence, source_path=src_label)
+        meta = dict(brain.triage_meta.get(scope_dir, {}))
+        analysis = (await brain.materialize_file(f"{scope_dir}/root-cause.md")).decode("utf-8", "replace")
+        patch = (await brain.materialize_file(f"{scope_dir}/suggested-fix.patch")).decode("utf-8", "replace")
+        dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
 
     return web.json_response(
         {

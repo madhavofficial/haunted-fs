@@ -253,3 +253,43 @@ else:
     def test_path_traversal_and_symlink_escape_blocked():
         for depth in (1, 2, 3, 5):
             _check_traversal_and_symlink_blocked(depth)
+
+
+def test_concurrent_incident_triage_isolation():
+    """Overlapping /api/incidents/* requests must never cross-contaminate evidence, SHA, or patches."""
+    async def _run():
+        orig_brain = server.brain
+        b = server.SpectralBrain()
+        b.muted = True
+        b.lm_online = False
+        b._last_lm_probe = 1e12
+
+        # Force async interleaving during ask_llm so overlapping requests overlap across awaits
+        orig_ask = b.ask_llm
+
+        async def delayed_ask(sys_p: str, usr_p: str, max_tokens: int = 420, temp: float = 0.4):
+            await asyncio.sleep(0.03)
+            return await orig_ask(sys_p, usr_p, max_tokens, temp)
+
+        b.ask_llm = delayed_ask  # type: ignore[method-assign]
+        server.brain = b
+        try:
+            r1 = make_mocked_request("POST", "/api/incidents/01-db-pool-exhaustion.log", match_info={"fixture_id": "01-db-pool-exhaustion.log"})
+            r2 = make_mocked_request("POST", "/api/incidents/02-redis-oom-noeviction.log", match_info={"fixture_id": "02-redis-oom-noeviction.log"})
+            resp1, resp2 = await asyncio.gather(server.handle_run_incident(r1), server.handle_run_incident(r2))
+            d1 = json.loads(resp1.text)
+            d2 = json.loads(resp2.text)
+
+            assert d1["fixture"] == "01-db-pool-exhaustion.log"
+            assert d2["fixture"] == "02-redis-oom-noeviction.log"
+            assert d1["sha256"] != d2["sha256"]
+            assert d1["sha256"] in d1["analysis"] and d1["sha256"] in d1["patch"]
+            assert d2["sha256"] in d2["analysis"] and d2["sha256"] in d2["patch"]
+            assert "db_acquire_timeout_ms" in d1["patch"]
+            assert "maxmemory-policy" in d2["patch"]
+            assert "maxmemory-policy" not in d1["patch"]
+            assert "db_acquire_timeout_ms" not in d2["patch"]
+        finally:
+            server.brain = orig_brain
+
+    asyncio.run(_run())
